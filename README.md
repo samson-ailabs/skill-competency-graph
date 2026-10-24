@@ -2,13 +2,27 @@
 
 A knowledge graph over the SkillsFuture dataset, with structured queries (learning path, gap analysis, transferability) and a natural-language layer that only states facts the graph returns.
 
-> Work in progress. Setup instructions, architecture and design decisions will be added as the build progresses.
+> Work in progress.
+
+## Quickstart
+
+You need [uv](https://docs.astral.sh/uv/) and Docker with Compose.
+
+```bash
+make install           # dependencies and git hooks
+cp .env.example .env   # Neo4j settings for compose.yaml and the app
+make up                # start Neo4j and wait until it is healthy
+```
+
+The Neo4j browser is at http://localhost:7474 (user `neo4j`). `make down` stops Neo4j and keeps its data.
+
+Neo4j stores the password from `.env` on its first start. To change the password later, run `docker compose down -v` to delete the data, then `make up` again.
 
 ## Development
 
 ```bash
-make install   # dependencies and git hooks
-make check     # lint, types and unit tests
+make check        # lint, types and unit tests
+make test-neo4j   # integration tests against the running Neo4j
 ```
 
 `make help` lists every command. [CONTRIBUTING.md](CONTRIBUTING.md) has the code, commit and review rules.

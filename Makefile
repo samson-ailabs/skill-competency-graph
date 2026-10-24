@@ -1,4 +1,4 @@
-.PHONY: help install fmt lint typecheck test check
+.PHONY: help install up down fmt lint typecheck test test-neo4j check
 
 help: ## List targets
 	@grep -E '^[a-z0-9-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-12s %s\n", $$1, $$2}'
@@ -6,6 +6,12 @@ help: ## List targets
 install: ## Install dependencies and git hooks
 	uv sync --locked
 	uv run pre-commit install
+
+up: ## Start Neo4j and wait until it is healthy
+	docker compose up -d --wait
+
+down: ## Stop Neo4j (the data volume is kept)
+	docker compose down
 
 fmt: ## Autofix lint issues, then format
 	uv run ruff check --fix .
@@ -18,7 +24,10 @@ lint: ## Lint and check formatting
 typecheck: ## Type-check
 	uv run mypy
 
-test: ## Unit tests
-	uv run pytest
+test: ## Unit tests (no Neo4j needed)
+	uv run pytest -m "not neo4j"
+
+test-neo4j: ## Integration tests against the running Neo4j
+	uv run pytest -m neo4j
 
 check: lint typecheck test ## Everything a commit must pass
