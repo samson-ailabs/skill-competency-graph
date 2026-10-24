@@ -1,0 +1,25 @@
+---
+description: Review all uncommitted changes against the CONTRIBUTING.md checklist, as a colleague who did not write them.
+argument-hint: "[focus-area]"
+allowed-tools: Bash(git status *) Bash(git diff *) Bash(make check) Read Grep Glob
+context: fork
+---
+
+## Changes
+
+!`git status --short -uall`
+
+!`git diff HEAD 2>/dev/null || git diff --cached`
+
+## Task
+
+Review the changes above against the review checklist in CONTRIBUTING.md, in its order. Extra focus: $ARGUMENTS
+
+- The copies of CLAUDE.md and CONTRIBUTING.md in your context can be older than the files. Read the files from disk before you report on them.
+- `git diff` does not show untracked files. Read every untracked file that `git status` lists, except files in `data/`.
+- Judge the change on the page, not the intent behind it. Read the surrounding code where the change alone is not enough.
+- Look hard for what generated code gets wrong: speculative or dead code, duplicated logic, needless wrappers, participle names (`parsed_x`, `processed_y`), comments or docstrings that restate the code, swallowed errors, and dense one-liners.
+- Check that the tests would fail if the code broke.
+- Run `make check` and report the result.
+
+Report findings most severe first. Give each one `file:line`, the checklist item, and the concrete fix. Skip checklist items with no findings. Keep the report short; do not praise or summarise the change. Do not edit files.
