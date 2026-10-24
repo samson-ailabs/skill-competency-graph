@@ -10,7 +10,7 @@ You need [uv](https://docs.astral.sh/uv/) and Docker with Compose.
 
 ```bash
 make install           # dependencies and git hooks
-cp .env.example .env   # Neo4j settings for compose.yaml and the app
+cp .env.example .env   # settings for compose.yaml and the app
 make up                # start Neo4j and wait until it is healthy
 ```
 
@@ -23,6 +23,7 @@ Neo4j stores the password from `.env` on its first start. To change the password
 ```bash
 make check        # lint, types and unit tests
 make test-neo4j   # integration tests against the running Neo4j
+make test-llm     # calls each LLM provider whose key is in .env or the shell (costs money)
 ```
 
 `make help` lists every command. [CONTRIBUTING.md](CONTRIBUTING.md) has the code, commit and review rules.
