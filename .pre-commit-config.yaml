@@ -1,0 +1,96 @@
+default_install_hook_types: [pre-commit, commit-msg]
+default_stages: [pre-commit]
+
+repos:
+  # --- File hygiene and secrets
+
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v6.0.0
+    hooks:
+      # data/ holds the provided dataset, which stays byte-for-byte as received.
+      - id: trailing-whitespace
+        exclude: ^data/
+      - id: end-of-file-fixer
+        exclude: ^data/
+      - id: check-yaml
+      - id: check-toml
+      - id: check-json
+      - id: check-merge-conflict
+      - id: check-added-large-files
+        args: [--maxkb=1024]
+
+  - repo: https://github.com/gitleaks/gitleaks
+    rev: v8.30.1
+    hooks:
+      - id: gitleaks
+
+  # --- Python lint, format and types. Run through uv, so the versions come from
+  # uv.lock and match `make check`.
+
+  - repo: local
+    hooks:
+      - id: ruff-check
+        name: ruff check
+        entry: uv run ruff check --fix
+        language: system
+        types: [python]
+
+      - id: ruff-format
+        name: ruff format
+        entry: uv run ruff format
+        language: system
+        types: [python]
+
+      # Checks the whole project, because a change in one file can break types in another.
+      - id: mypy
+        name: mypy
+        entry: uv run mypy
+        language: system
+        types: [python]
+        pass_filenames: false
+
+  # --- Commit message rules (CONTRIBUTING.md > Commits)
+
+  - repo: https://github.com/compilerla/conventional-pre-commit
+    rev: v4.4.0
+    hooks:
+      - id: conventional-pre-commit
+        stages: [commit-msg]
+        args:
+          - --strict
+          - --scopes=dataset,graph,queries,nl,cli,eval,docs,tooling
+          - feat
+          - fix
+          - refactor
+          - perf
+          - test
+          - docs
+          - build
+          - ci
+          - chore
+
+  - repo: local
+    hooks:
+      # Blocks "Co-Authored-By: ..." and "🤖 Generated with ...", but not a body
+      # sentence that only contains "generated with".
+      - id: commit-msg-no-trailers
+        name: commit message has no co-author or generated-by lines
+        entry: '(?i)^(co-authored-by:|\W*generated with\b)'
+        language: pygrep
+        stages: [commit-msg]
+
+      # Blocks "feat: Add x" and "feat: add x." on the subject line only.
+      - id: commit-msg-subject-style
+        name: commit subject is lowercase with no trailing period
+        entry: '\A([a-z]+(\([^)]+\))?!?: [A-Z]|[^\n]*\.\n)'
+        language: pygrep
+        args: [--multiline]
+        stages: [commit-msg]
+
+      # Blocks lines over 72 characters, skipping git's "#" lines. pygrep matches bytes,
+      # so the pattern groups each UTF-8 character's bytes into one.
+      - id: commit-msg-line-length
+        name: commit message lines are at most 72 characters
+        entry: '^(?!#)(?:[^\n\x80-\xff]|[\xc0-\xff][\x80-\xbf]+){73,}$'
+        language: pygrep
+        stages: [commit-msg]

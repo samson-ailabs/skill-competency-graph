@@ -1,0 +1,55 @@
+[project]
+name = "skillgraph"
+version = "0.1.0"
+description = "Knowledge graph over the SkillsFuture dataset, with structured queries and a grounded natural-language layer"
+readme = "README.md"
+requires-python = ">=3.14,<3.15"
+dependencies = []
+
+[dependency-groups]
+dev = [
+    "mypy>=2.4",
+    "pre-commit>=4.7",
+    "pytest>=9.1",
+    "ruff>=0.17",
+]
+
+[build-system]
+requires = ["uv_build>=0.13.1,<0.14.0"]
+build-backend = "uv_build"
+
+[tool.pytest]
+testpaths = ["tests"]
+addopts = ["-ra"]
+strict = true
+
+[tool.ruff]
+line-length = 100
+target-version = "py314"
+extend-exclude = ["data"]
+
+[tool.ruff.lint]
+select = [
+    "E", "F", "W", "I", "B", "UP", "SIM", "RUF", "PT", "N", "D",
+    "C90", "PLE", "PLW", "PLR", "FBT", "RET", "C4", "ERA", "PIE", "FURB", "PERF",
+    "TRY", "S", "ARG", "T20", "BLE", "PTH", "A",
+]
+ignore = [
+    "D1",  # docstrings are optional
+    "PERF401",  # an explicit loop often reads better than list.extend(...)
+    "TRY003",  # an exception class per message would be speculative
+]
+
+[tool.ruff.lint.mccabe]
+max-complexity = 8
+
+[tool.ruff.lint.per-file-ignores]
+# pytest asserts; tests raise on purpose; expected values are literal numbers
+"tests/**" = ["S101", "TRY301", "PLR2004"]
+
+[tool.ruff.lint.pydocstyle]
+convention = "google"
+
+[tool.mypy]
+strict = true
+files = ["src", "tests"]
