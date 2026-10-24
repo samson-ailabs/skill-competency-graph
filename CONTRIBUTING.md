@@ -92,7 +92,8 @@ Good names and small functions explain *what*. Comments explain *why*.
 - Never narrate the code (`# loop over skills`). No section banners, no commented-out code, no `TODO` without a task ID.
 - Say a thing once. Don't repeat what another comment, docstring or document says.
 - Comments describe the code as it is, not how it got there. History belongs in commits.
-- Write a docstring only when the name and signature do not explain the purpose. One line is usually enough. Add `Args:`, `Returns:` or `Raises:` only when something about them is not obvious.
+- Every module, public class and public function in `src/` has a docstring, as the Google guide asks. Ruff enforces this. Tests are exempt, because a test's name says what it checks.
+- One line is usually enough. Add `Args:`, `Returns:` or `Raises:` only when something about them is not obvious from the signature.
 - A docstring describes the interface, not the internals. Functions start with a description (`"""Returns ..."""`); properties and attributes are noun phrases.
 
 ```python
@@ -172,7 +173,7 @@ Before every commit, review the change in this order (adapted from Google's guid
 4. **Efficiency.** Any repeated work, or a query inside a loop that one query could do?
 5. **Tests.** Is the behaviour and its failure path covered? Would the tests fail if the code broke?
 6. **Naming.** Does each name say what it holds or does, follow the naming rules, and match the glossary?
-7. **Comments and prose.** Does every comment and docstring explain a why that the code cannot? Does the prose follow the writing rules?
+7. **Comments and prose.** Does every comment explain a why that the code cannot? Does every docstring describe the interface without restating the code? Does the prose follow the writing rules?
 8. **Errors.** Is any failure swallowed, or turned into a silent default?
 9. **Hygiene.** `git status` shows only the intended files: no secrets, no `.env`, no build outputs. `make check` is green.
 10. **Message.** Does the commit message follow the rules above?

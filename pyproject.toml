@@ -40,7 +40,8 @@ select = [
     "TRY", "S", "ARG", "T20", "BLE", "PTH", "A",
 ]
 ignore = [
-    "D1",  # docstrings are optional
+    "D105",  # magic methods follow the data model
+    "D107",  # the class docstring covers __init__
     "PERF401",  # an explicit loop often reads better than list.extend(...)
     "TRY003",  # an exception class per message would be speculative
 ]
@@ -49,8 +50,9 @@ ignore = [
 max-complexity = 8
 
 [tool.ruff.lint.per-file-ignores]
-# pytest asserts; tests raise on purpose; expected values are literal numbers
-"tests/**" = ["S101", "TRY301", "PLR2004"]
+# pytest asserts; tests raise on purpose; expected values are literal numbers;
+# a test's name says what it checks
+"tests/**" = ["S101", "TRY301", "PLR2004", "D1"]
 
 [tool.ruff.lint.pydocstyle]
 convention = "google"
