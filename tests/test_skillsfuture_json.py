@@ -13,8 +13,6 @@ from skillgraph.sources.skillsfuture_json import (
     load_file,
 )
 
-DATASET_PATH = Path(__file__).parents[1] / "data" / "skillsfuture_dataset.json"
-
 MINIMAL: dict[str, Any] = {
     "metadata": {},
     "sectors": [{"id": "SEC-01", "name": "ICT", "economy": "Digital", "description": "Tech."}],
@@ -91,8 +89,8 @@ def with_change(path: tuple[str | int, ...], value: object) -> dict[str, Any]:
     return raw
 
 
-def test_builds_the_provided_dataset() -> None:
-    file = load_file(DATASET_PATH)
+def test_builds_the_provided_dataset(dataset_path: Path) -> None:
+    file = load_file(dataset_path)
     graph = build_graph(file)
     profiles = build_learner_profiles(file, graph)
 

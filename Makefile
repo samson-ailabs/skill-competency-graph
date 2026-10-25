@@ -1,4 +1,4 @@
-.PHONY: help install up down audit fmt lint typecheck test test-neo4j test-llm check
+.PHONY: help install up down audit ingest fmt lint typecheck test test-neo4j test-llm check
 
 help: ## List targets
 	@grep -E '^[a-z0-9-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-12s %s\n", $$1, $$2}'
@@ -16,6 +16,9 @@ down: ## Stop Neo4j (the data volume is kept)
 audit: ## Print the data audit of the provided dataset
 	uv run python -m skillgraph.audit data/skillsfuture_dataset.json
 
+ingest: ## Write the provided dataset into the running Neo4j (safe to run again)
+	uv run python -m skillgraph.ingest data/skillsfuture_dataset.json
+
 fmt: ## Autofix lint issues, then format
 	uv run ruff check --fix .
 	uv run ruff format .
@@ -30,7 +33,7 @@ typecheck: ## Type-check
 test: ## Unit tests (no Neo4j, no API key)
 	uv run pytest -m "not neo4j and not llm"
 
-test-neo4j: ## Integration tests against the running Neo4j
+test-neo4j: ## Integration tests against the running Neo4j (clears it; run make ingest after)
 	uv run pytest -m neo4j
 
 test-llm: ## Tests that call the configured LLM providers (needs keys, costs money)

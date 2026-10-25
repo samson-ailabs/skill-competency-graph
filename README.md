@@ -12,6 +12,7 @@ You need [uv](https://docs.astral.sh/uv/) and Docker with Compose.
 make install           # dependencies and git hooks
 cp .env.example .env   # settings for compose.yaml and the app
 make up                # start Neo4j and wait until it is healthy
+make ingest            # write the dataset into Neo4j; safe to run again
 ```
 
 The Neo4j browser is at http://localhost:7474 (user `neo4j`). `make down` stops Neo4j and keeps its data.
@@ -26,7 +27,7 @@ The system loads the provided sample in `data/`. The [dataset card](docs/dataset
 
 ```bash
 make check        # lint, types and unit tests
-make test-neo4j   # integration tests against the running Neo4j
+make test-neo4j   # integration tests; they clear Neo4j, so run make ingest after
 make test-llm     # calls each LLM provider whose key is in .env or the shell (costs money)
 ```
 
