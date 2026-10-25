@@ -1,12 +1,9 @@
-from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
 import pytest
 from neo4j import Driver
 
-from skillgraph.config import Settings
-from skillgraph.db import connect
 from skillgraph.domain import SkillGraph
 from skillgraph.ingest import (
     build_node_batches,
@@ -81,18 +78,13 @@ def test_relationships_point_from_subject_to_object(
     assert get_relationship_rows(make_graph(), relationship_type) == expected_rows
 
 
-@pytest.fixture
-def empty_database() -> Iterator[Driver]:
-    # Clears the development database; `make ingest` writes the dataset back.
-    with connect(Settings()) as driver:
-        driver.execute_query("MATCH (n) DETACH DELETE n")
-        yield driver
-
-
 def fetch_snapshot(driver: Driver) -> list[str]:
     records, _, _ = driver.execute_query(
-        "MATCH (n) OPTIONAL MATCH (n)-[r]->(m) "
-        "RETURN labels(n), properties(n), type(r), properties(r), m.id"
+        """
+        MATCH (n)
+        OPTIONAL MATCH (n)-[r]->(m)
+        RETURN labels(n), properties(n), type(r), properties(r), m.id
+        """
     )
     return sorted(str(record.values()) for record in records)
 

@@ -87,8 +87,10 @@ def write_graph(driver: Driver, graph: SkillGraph) -> None:
     # Neo4j runs schema changes in their own transactions, apart from data writes.
     for batch in node_batches:
         driver.execute_query(
-            f"CREATE CONSTRAINT {batch.label.lower()}_id IF NOT EXISTS "
-            f"FOR (n:{batch.label}) REQUIRE n.id IS UNIQUE"
+            f"""
+            CREATE CONSTRAINT {batch.label.lower()}_id IF NOT EXISTS
+            FOR (n:{batch.label}) REQUIRE n.id IS UNIQUE
+            """
         )
 
     with driver.session() as session:
@@ -98,10 +100,17 @@ def write_graph(driver: Driver, graph: SkillGraph) -> None:
 def fetch_counts(driver: Driver) -> dict[str, int]:
     """Returns the number of nodes per label and of relationships per type."""
     node_records, _, _ = driver.execute_query(
-        "MATCH (n) UNWIND labels(n) AS name RETURN name, count(*) AS count"
+        """
+        MATCH (n)
+        UNWIND labels(n) AS name
+        RETURN name, count(*) AS count
+        """
     )
     relationship_records, _, _ = driver.execute_query(
-        "MATCH ()-[r]->() RETURN type(r) AS name, count(*) AS count"
+        """
+        MATCH ()-[r]->()
+        RETURN type(r) AS name, count(*) AS count
+        """
     )
     return {record["name"]: record["count"] for record in node_records + relationship_records}
 
@@ -125,25 +134,42 @@ def _write_batches(
 ) -> None:
     # SET replaces all properties, so a property that the source drops is removed too.
     for label, rows in node_batches:
-        tx.run(f"UNWIND $rows AS row MERGE (n:{label} {{id: row.id}}) SET n = row", rows=rows)
+        tx.run(
+            f"""
+            UNWIND $rows AS row
+            MERGE (n:{label} {{id: row.id}})
+            SET n = row
+            """,
+            rows=rows,
+        )
 
     for relationship_type, start_label, end_label, rows in relationship_batches:
         tx.run(
-            f"UNWIND $rows AS row "
-            f"MATCH (start:{start_label} {{id: row.start}}) "
-            f"MATCH (end:{end_label} {{id: row.end}}) "
-            f"MERGE (start)-[r:{relationship_type}]->(end) SET r = row.properties",
+            f"""
+            UNWIND $rows AS row
+            MATCH (start:{start_label} {{id: row.start}})
+            MATCH (end:{end_label} {{id: row.end}})
+            MERGE (start)-[r:{relationship_type}]->(end)
+            SET r = row.properties
+            """,
             rows=rows,
         )
         tx.run(
-            f"MATCH (start:{start_label})-[r:{relationship_type}]->(end:{end_label}) "
-            f"WHERE NOT [start.id, end.id] IN $pairs DELETE r",
+            f"""
+            MATCH (start:{start_label})-[r:{relationship_type}]->(end:{end_label})
+            WHERE NOT [start.id, end.id] IN $pairs
+            DELETE r
+            """,
             pairs=[[row["start"], row["end"]] for row in rows],
         )
 
     for label, rows in node_batches:
         tx.run(
-            f"MATCH (n:{label}) WHERE NOT n.id IN $ids DETACH DELETE n",
+            f"""
+            MATCH (n:{label})
+            WHERE NOT n.id IN $ids
+            DETACH DELETE n
+            """,
             ids=[row["id"] for row in rows],
         )
 
