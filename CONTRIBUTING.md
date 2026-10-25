@@ -175,7 +175,7 @@ Before every commit, review the change in this order (adapted from Google's guid
 4. **Efficiency.** Any repeated work, or a query inside a loop that one query could do?
 5. **Tests.** Is the behaviour and its failure path covered? Would the tests fail if the code broke?
 6. **Naming.** Does each name say what it holds or does, follow the naming rules, and match the glossary?
-7. **Comments and prose.** Does every comment explain a why that the code cannot? Does every docstring describe the interface without restating the code? Does the prose follow the writing rules?
+7. **Comments and prose.** Does every comment explain a why that the code cannot? Does every docstring describe the interface without restating the code? Does the prose follow the writing rules? Does each change to a document fit its reader, and match the length and style of the sections around it?
 8. **Errors.** Is any failure swallowed, or turned into a silent default?
 9. **Hygiene.** `git status` shows only the intended files: no secrets, no `.env`, no build outputs. `make check` is green.
 10. **Message.** Does the commit message follow the rules above?
