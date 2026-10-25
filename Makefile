@@ -1,4 +1,4 @@
-.PHONY: help install up down fmt lint typecheck test test-neo4j test-llm check
+.PHONY: help install up down audit fmt lint typecheck test test-neo4j test-llm check
 
 help: ## List targets
 	@grep -E '^[a-z0-9-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-12s %s\n", $$1, $$2}'
@@ -12,6 +12,9 @@ up: ## Start Neo4j and wait until it is healthy
 
 down: ## Stop Neo4j (the data volume is kept)
 	docker compose down
+
+audit: ## Print the data audit of the provided dataset
+	uv run python -m skillgraph.audit data/skillsfuture_dataset.json
 
 fmt: ## Autofix lint issues, then format
 	uv run ruff check --fix .
