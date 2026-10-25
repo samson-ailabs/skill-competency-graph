@@ -74,8 +74,8 @@ Follow PEP 8 casing: `snake_case` functions and variables, `PascalCase` classes,
 | sector | an industry sector of the Skills Framework, such as Infocomm Technology |
 | track | a group of related roles and skills inside a sector |
 | role | a job role, such as Data Scientist |
-| skill | one competency, such as Machine Learning |
-| proficiency level | the level at which a role needs a skill: 1 to 6 for technical skills, Basic to Advanced for core skills |
+| skill | one competency, such as Machine Learning. The framework has technical skills (TSC), rated at levels 1 to 6, and critical core skills (CCS), rated Basic to Advanced |
+| proficiency level | the level at which a role needs a skill, on that skill's scale |
 | prerequisite | a skill that a source says comes before another skill |
 | course | a training course that teaches one or more skills |
 | economy | one of the growth economies of the SDFE report: Digital, Care or Green |

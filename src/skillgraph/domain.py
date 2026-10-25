@@ -14,7 +14,7 @@ Economy = Literal["Digital", "Care", "Green"]
 Difficulty = Literal["Foundation", "Intermediate", "Advanced"]
 Transferability = Literal["High", "Medium", "Low"]
 Seniority = Literal["Junior", "Mid", "Mid-Senior", "Senior"]
-# The Skills Framework scale: levels 1 to 6 for technical skills, words for core skills.
+# The Skills Framework scales: 1 to 6 for technical skills, words for critical core skills.
 ProficiencyLevel = Annotated[int, Field(ge=1, le=6)] | Literal["Basic", "Intermediate", "Advanced"]
 
 
