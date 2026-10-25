@@ -18,6 +18,10 @@ The Neo4j browser is at http://localhost:7474 (user `neo4j`). `make down` stops 
 
 Neo4j stores the password from `.env` on its first start. To change the password later, run `docker compose down -v` to delete the data, then `make up` again.
 
+## Data
+
+The system loads the provided sample in `data/`. The [dataset card](docs/dataset-card.md) describes the structure, the mapping to the domain model and the data quality findings. It also lists the differences from `data/README.md` and from the full Skills Framework, and the assumptions of the system. `make audit` prints the data quality findings.
+
 ## Development
 
 ```bash
