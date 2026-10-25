@@ -15,19 +15,18 @@ def fetch_role_requirements(driver: Driver, role_id: str) -> list[RoleRequiremen
         """
         MATCH (role:Role {id: $role_id})
         OPTIONAL MATCH (skill:Skill)-[requirement:REQUIRED_BY]->(role)
-        RETURN role.id AS role_id, skill.id AS skill_id,
-               requirement.proficiency_level AS proficiency_level
+        RETURN requirement {.*, role_id: role.id, skill_id: skill.id} AS requirement
         """,
         role_id=role_id,
     )
-    # The OPTIONAL MATCH gives one row with no skill for a known role without requirements.
+    # The OPTIONAL MATCH gives one empty row for a known role without requirements.
     if not records:
         raise LookupError(f"unknown role ID: {role_id}")
 
     return [
-        RoleRequirement.model_validate(record.data())
+        RoleRequirement.model_validate(record["requirement"])
         for record in records
-        if record["skill_id"] is not None
+        if record["requirement"] is not None
     ]
 
 
@@ -55,17 +54,19 @@ def fetch_skills(driver: Driver, skill_ids: list[str]) -> list[Skill]:
 
 def fetch_prerequisites(driver: Driver, skill_ids: list[str]) -> list[Prerequisite]:
     """Returns every prerequisite on a chain that leads to one of the skills."""
+    # Not `WITH DISTINCT`: the planner drops it after a pruning expand and keeps duplicates.
     records, _, _ = driver.execute_query(
         """
         MATCH (next:Skill)-[:PREREQUISITE_OF*0..]->(skill:Skill)
         WHERE skill.id IN $skill_ids
-        WITH DISTINCT next
+        WITH collect(DISTINCT next) AS nexts
+        UNWIND nexts AS next
         MATCH (prerequisite:Skill)-[edge:PREREQUISITE_OF]->(next)
-        RETURN prerequisite.id AS prerequisite_id, next.id AS skill_id, edge.note AS note
+        RETURN edge {.*, prerequisite_id: prerequisite.id, skill_id: next.id} AS prerequisite
         """,
         skill_ids=skill_ids,
     )
-    return [Prerequisite.model_validate(record.data()) for record in records]
+    return [Prerequisite.model_validate(record["prerequisite"]) for record in records]
 
 
 def fetch_courses(driver: Driver, skill_ids: list[str]) -> list[tuple[Course, frozenset[str]]]:

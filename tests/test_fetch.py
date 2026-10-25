@@ -46,7 +46,7 @@ GRAPH = SkillGraph.model_validate(
             {"role_id": "R2", "skill_id": "K1"},
         ],
         "prerequisites": [
-            {"prerequisite_id": "K0", "skill_id": "K1"},
+            {"prerequisite_id": "K0", "skill_id": "K1", "strength": "soft"},
             {"prerequisite_id": "K1", "skill_id": "K2", "note": "needed first"},
             {"prerequisite_id": "K1", "skill_id": "K3"},
         ],
@@ -94,22 +94,29 @@ def test_unknown_skill_fails(database: Driver) -> None:
 
 
 @pytest.mark.parametrize(
-    ("skill_id", "expected_prerequisites"),
+    ("skill_ids", "expected_pairs"),
     [
-        (
-            "K2",
-            {
-                Prerequisite(prerequisite_id="K0", skill_id="K1"),
-                Prerequisite(prerequisite_id="K1", skill_id="K2", note="needed first"),
-            },
-        ),
-        ("K0", set()),
+        (["K2"], [("K0", "K1"), ("K1", "K2")]),
+        # K2 and K3 share the ancestors K0 and K1; each edge must still come once.
+        (["K2", "K3"], [("K0", "K1"), ("K1", "K2"), ("K1", "K3")]),
+        (["K0"], []),
     ],
 )
-def test_fetches_the_whole_prerequisite_chain(
-    database: Driver, skill_id: str, expected_prerequisites: set[Prerequisite]
+def test_fetches_each_prerequisite_on_the_chains_once(
+    database: Driver, skill_ids: list[str], expected_pairs: list[tuple[str, str]]
 ) -> None:
-    assert set(fetch_prerequisites(database, [skill_id])) == expected_prerequisites
+    prerequisites = fetch_prerequisites(database, skill_ids)
+
+    assert sorted((edge.prerequisite_id, edge.skill_id) for edge in prerequisites) == expected_pairs
+
+
+def test_prerequisites_keep_their_strength_and_note(database: Driver) -> None:
+    prerequisites = sorted(fetch_prerequisites(database, ["K2"]), key=lambda edge: edge.skill_id)
+
+    assert prerequisites == [
+        Prerequisite(prerequisite_id="K0", skill_id="K1", strength="soft"),
+        Prerequisite(prerequisite_id="K1", skill_id="K2", note="needed first"),
+    ]
 
 
 def test_course_comes_with_every_skill_it_teaches(database: Driver) -> None:
