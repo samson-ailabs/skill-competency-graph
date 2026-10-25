@@ -47,14 +47,14 @@ Code is read far more often than it is written. Write it the way a careful colle
 - **Validate every LLM output** against a pydantic schema before using it.
 - **Prompts are versioned files**, not string literals in code.
 - **No magic numbers.** Scoring weights and thresholds are named settings in one place.
-- **Graph algorithms are pure functions.** Cypher fetches the data; Python functions compute paths and rankings on plain data, so unit tests need no database.
+- **Logic runs on plain data.** Keep I/O at the edges and compute on data already in memory, so unit tests need no running service.
 
 ### Errors and types
 
 - Catch specific exceptions; handle them or re-raise with context. Never swallow them.
 - No `assert` for runtime checks; raise a real exception.
 - Full type hints everywhere. `mypy --strict` must report zero errors.
-- Use pydantic models at boundaries (dataset file, LLM output, CLI output); plain types inside.
+- Validate outside data once, at the boundary, into typed immutable models (source files, LLM output, settings). Code inside trusts these models and does not validate again.
 - `print` only for CLI output meant for the user.
 
 ## Naming
@@ -63,24 +63,26 @@ Follow PEP 8 casing: `snake_case` functions and variables, `PascalCase` classes,
 
 - **Functions are verbs:** `get_` for cheap lookups, `load_`/`fetch_` for I/O, `build_` to construct, `parse_` to convert text, `rank_`/`find_` for queries. Booleans read as `is_`, `has_` or `can_`.
 - **Variables are nouns that say what they hold:** `missing_skills`, `role_requirements`.
-- **No participle names for state changes.** Don't name a value after what was done to it (`parsed_query`, `processed_rows`, `resolved_data`). Name what it is (`intent`, `rows`, `role`). Use a qualifier only to tell two versions of one thing apart in the same scope (`hard_prerequisites` and `soft_prerequisites`).
+- **No participle names for state changes.** Don't name a value after what was done to it (`parsed_query`, `processed_rows`, `resolved_data`). Name what it is (`intent`, `rows`, `role`). Use a qualifier only to tell two versions of one thing apart in the same scope (`current_skills` and `target_skills`).
 - **Avoid vague names** (`data`, `info`, `result`, `item`, `handle`, `manager`, `utils`), types in names (`skill_list`), and negated booleans (`is_not_valid`).
 - **No ad-hoc abbreviations.** Allowed: `id`, `url`, `llm`, `db`, `nl`.
 - **One word per concept**, as listed in the glossary. A field keeps one name in code, Cypher and docs.
 
 | Term | Meaning |
 |---|---|
-| sector | an industry sector, such as Infocomm Technology |
-| economy | one of the growth economies a sector belongs to: Digital, Care or Green |
-| track | a skill track, a cluster of related skills inside a sector |
-| skill | one competency, such as Machine Learning |
+| source | one input format of the data, such as the provided JSON file, with its own source model |
+| sector | an industry sector of the Skills Framework, such as Infocomm Technology |
+| track | a group of related roles and skills inside a sector |
 | role | a job role, such as Data Scientist |
+| skill | one competency, such as Machine Learning |
+| proficiency level | the level at which a role needs a skill: 1 to 6 for technical skills, Basic to Advanced for core skills |
+| prerequisite | a skill that a source says comes before another skill |
 | course | a training course that teaches one or more skills |
-| prerequisite | a skill that comes before another; `hard` blocks a path, `soft` only recommends |
-| profile | a learner's current skills, with an optional target role |
-| gap | a skill that a target role requires and a profile does not have |
-| path | an ordered list of skills to learn, which respects prerequisites |
-| transferability | how well a skill carries over from one economy to another |
+| economy | one of the growth economies of the SDFE report: Digital, Care or Green |
+| transferability | how widely a skill is needed beyond one area; the SDFE report counts the job roles that require it, the sample gives a High, Medium or Low label |
+| learner profile | a learner's current skills, with a target role |
+| gap | a skill that a target role requires and a learner profile does not have |
+| path | an ordered list of skills to learn toward a target role |
 | evidence | the graph facts that support a score or a claim |
 | intent | the typed request that the LLM extracts from a question |
 
@@ -88,7 +90,7 @@ Follow PEP 8 casing: `snake_case` functions and variables, `PascalCase` classes,
 
 Good names and small functions explain *what*. Comments explain *why*.
 
-- Write a comment only for what the code cannot say: a constraint, a non-obvious trade-off, or an external fact.
+- Write a comment only for what the code cannot say: a constraint, a non-obvious trade-off, an external fact, or a pointer to the ADR that explains a decision.
 - Never narrate the code (`# loop over skills`). No section banners, no commented-out code, no `TODO` without a task ID.
 - Say a thing once. Don't repeat what another comment, docstring or document says.
 - Comments describe the code as it is, not how it got there. History belongs in commits.
@@ -102,7 +104,7 @@ Good names and small functions explain *what*. Comments explain *why*.
 if skill_id in profile.skills:
 
 # Good: says why the rule exists
-# Soft prerequisites only recommend; treating them as hard adds unrelated skills.
+# The official Neo4j image accepts no other admin user name.
 ```
 
 ## Writing (ASD-STE100)
@@ -122,7 +124,7 @@ These rules apply to comments, docstrings, docs and commit messages. They paraph
 ## Tests
 
 - Test behaviour through public interfaces, not implementation details.
-- One behaviour per test. Use `pytest.mark.parametrize` for variants. Name each test after the behaviour it checks (`test_hard_prerequisite_comes_first`).
+- One behaviour per test. Use `pytest.mark.parametrize` for variants. Name each test after the behaviour it checks (`test_prerequisite_comes_before_its_skill`).
 - Unit tests need no running services and no API key. A test that needs a service (Neo4j) or a real model gets a pytest marker, and `make test` leaves it out. Each marker has its own `make` target.
 - A bug fix ships with a test that fails without the fix.
 - Test data is small and hand-written, in the shape of the real dataset.
