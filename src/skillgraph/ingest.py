@@ -143,25 +143,18 @@ def _write_batches(
             rows=rows,
         )
 
-    for relationship_type, start_label, end_label, rows in relationship_batches:
+    for batch in relationship_batches:
         tx.run(
             f"""
             UNWIND $rows AS row
-            MATCH (start:{start_label} {{id: row.start}})
-            MATCH (end:{end_label} {{id: row.end}})
-            MERGE (start)-[r:{relationship_type}]->(end)
+            MATCH (start:{batch.start_label} {{id: row.start}})
+            MATCH (end:{batch.end_label} {{id: row.end}})
+            MERGE (start)-[r:{batch.type}]->(end)
             SET r = row.properties
             """,
-            rows=rows,
+            rows=batch.rows,
         )
-        tx.run(
-            f"""
-            MATCH (start:{start_label})-[r:{relationship_type}]->(end:{end_label})
-            WHERE NOT [start.id, end.id] IN $pairs
-            DELETE r
-            """,
-            pairs=[[row["start"], row["end"]] for row in rows],
-        )
+        _delete_stale_relationships(tx, batch)
 
     for label, rows in node_batches:
         tx.run(
@@ -172,6 +165,28 @@ def _write_batches(
             """,
             ids=[row["id"] for row in rows],
         )
+
+
+def _delete_stale_relationships(tx: ManagedTransaction, batch: RelationshipBatch) -> None:
+    # Not in Cypher: `NOT [a, b] IN $pairs` scans the whole list for every relationship.
+    records = tx.run(
+        f"""
+        MATCH (start:{batch.start_label})-[:{batch.type}]->(end:{batch.end_label})
+        RETURN start.id AS start, end.id AS end
+        """
+    )
+    existing_pairs = {(record["start"], record["end"]) for record in records}
+    stale_pairs = existing_pairs - {(row["start"], row["end"]) for row in batch.rows}
+
+    tx.run(
+        f"""
+        UNWIND $pairs AS pair
+        MATCH (start:{batch.start_label} {{id: pair[0]}})
+              -[r:{batch.type}]->(end:{batch.end_label} {{id: pair[1]}})
+        DELETE r
+        """,
+        pairs=sorted(stale_pairs),
+    )
 
 
 def _properties(record: BaseModel, references: set[str] | None = None) -> Row:
