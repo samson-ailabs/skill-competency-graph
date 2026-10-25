@@ -175,10 +175,7 @@ def build_graph(file: SkillsFutureFile) -> SkillGraph:
             RoleRequirement(role_id=edge.target, skill_id=edge.source)
             for edge in file.edges.skill_required_by_role
         ),
-        prerequisites=tuple(
-            Prerequisite(prerequisite_id=edge.source, skill_id=edge.target, note=edge.note)
-            for edge in file.edges.skill_prerequisite_of
-        ),
+        prerequisites=tuple(_build_prerequisite(edge) for edge in file.edges.skill_prerequisite_of),
         course_skills=_build_course_skills(file),
     )
 
@@ -253,6 +250,14 @@ def _build_track_skills(file: SkillsFutureFile) -> tuple[TrackSkill, ...]:
         for track_id in skill.track_ids:
             track_skills.append(TrackSkill(track_id=track_id, skill_id=skill.id))
     return tuple(track_skills)
+
+
+def _build_prerequisite(edge: SourcePrerequisite) -> Prerequisite:
+    # The file has no strength field, so the wording of the note decides (ADR-0005).
+    strength = "hard" if "prerequisite" in edge.note.lower() else "soft"
+    return Prerequisite(
+        prerequisite_id=edge.source, skill_id=edge.target, strength=strength, note=edge.note
+    )
 
 
 def _build_course_skills(file: SkillsFutureFile) -> tuple[CourseSkill, ...]:

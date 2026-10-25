@@ -76,7 +76,7 @@ Follow PEP 8 casing: `snake_case` functions and variables, `PascalCase` classes,
 | role | a job role, such as Data Scientist |
 | skill | one competency, such as Machine Learning. The framework has technical skills (TSC), rated at levels 1 to 6, and critical core skills (CCS), rated Basic to Advanced |
 | proficiency level | the level at which a role needs a skill, on that skill's scale |
-| prerequisite | a skill that a source says comes before another skill |
+| prerequisite | a skill that a source says comes before another skill. A hard prerequisite must come first; a soft one only helps |
 | course | a training course that teaches one or more skills |
 | economy | one of the growth economies of the SDFE report: Digital, Care or Green |
 | transferability | how widely a skill is needed beyond one area; the SDFE report counts the job roles that require it, the sample gives a High, Medium or Low label |

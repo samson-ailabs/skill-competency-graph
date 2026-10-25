@@ -6,6 +6,7 @@ from typing import Any
 import pytest
 from pydantic import ValidationError
 
+from skillgraph.domain import PrerequisiteStrength
 from skillgraph.sources.skillsfuture_json import (
     SkillsFutureFile,
     build_graph,
@@ -130,6 +131,25 @@ def test_keeps_the_direction_of_prerequisites() -> None:
     prerequisite = graph.prerequisites[0]
     assert (prerequisite.prerequisite_id, prerequisite.skill_id) == ("SKL-01", "SKL-02")
     assert prerequisite.note == "Python is prerequisite for ML"
+
+
+@pytest.mark.parametrize(
+    ("note", "strength"),
+    [
+        ("Python is prerequisite for ML", "hard"),
+        ("Containers prerequisite for Cloud Architecture", "hard"),
+        ("SQL supports Data Analytics", "soft"),
+        ("GenAI understanding helps with Prompt Engineering", "soft"),
+    ],
+)
+def test_reads_prerequisite_strength_from_the_note(
+    note: str, strength: PrerequisiteStrength
+) -> None:
+    raw = with_change(("edges", "skill_prerequisite_of", 0, "note"), note)
+
+    graph = build_graph(SkillsFutureFile.model_validate(raw))
+
+    assert graph.prerequisites[0].strength == strength
 
 
 def test_turns_embedded_ids_into_relation_records() -> None:

@@ -9,10 +9,16 @@ from collections.abc import Sequence
 from graphlib import CycleError, TopologicalSorter
 from pathlib import Path
 
-from skillgraph.domain import Difficulty, Economy, Role, Skill, SkillGraph, Track
+from skillgraph.domain import (
+    DIFFICULTY_ORDER,
+    Economy,
+    Prerequisite,
+    Role,
+    Skill,
+    SkillGraph,
+    Track,
+)
 from skillgraph.sources.skillsfuture_json import build_graph, load_file
-
-DIFFICULTY_ORDER: dict[Difficulty, int] = {"Foundation": 0, "Intermediate": 1, "Advanced": 2}
 
 
 def count_records(graph: SkillGraph) -> dict[str, int]:
@@ -78,10 +84,9 @@ def find_prerequisite_cycle(graph: SkillGraph) -> list[str] | None:
     return None
 
 
-def find_notes_without_prerequisite_wording(graph: SkillGraph) -> list[str]:
-    """Returns the prerequisite notes that do not use the word "prerequisite"."""
-    notes = [edge.note for edge in graph.prerequisites if edge.note is not None]
-    return [note for note in notes if "prerequisite" not in note.lower()]
+def find_soft_prerequisites(graph: SkillGraph) -> list[Prerequisite]:
+    """Returns the prerequisites that only help and do not have to come first."""
+    return [edge for edge in graph.prerequisites if edge.strength == "soft"]
 
 
 def find_difficulty_inversions(graph: SkillGraph) -> list[tuple[Skill, Skill]]:
@@ -94,21 +99,19 @@ def find_difficulty_inversions(graph: SkillGraph) -> list[tuple[Skill, Skill]]:
         after = skills[edge.skill_id]
         if before.difficulty is None or after.difficulty is None:
             continue
-        if DIFFICULTY_ORDER[before.difficulty] > DIFFICULTY_ORDER[after.difficulty]:
+        if DIFFICULTY_ORDER.index(before.difficulty) > DIFFICULTY_ORDER.index(after.difficulty):
             inversions.append((before, after))
 
     return inversions
 
 
 def find_prerequisites_outside_role(graph: SkillGraph) -> list[tuple[Role, list[Skill]]]:
-    """Returns each role with the skills that its skills need first but the role does not list.
-
-    Every prerequisite counts, whatever its note says.
-    """
+    """Returns each role with the hard prerequisites of its skills that the role does not list."""
     skills = _skills_by_id(graph)
     prerequisites_by_skill: dict[str, set[str]] = {}
     for edge in graph.prerequisites:
-        prerequisites_by_skill.setdefault(edge.skill_id, set()).add(edge.prerequisite_id)
+        if edge.strength == "hard":
+            prerequisites_by_skill.setdefault(edge.skill_id, set()).add(edge.prerequisite_id)
 
     findings = []
     for role in graph.roles:
@@ -218,8 +221,12 @@ def _render_prerequisites(graph: SkillGraph) -> str:
     cycle = find_prerequisite_cycle(graph)
     lines = ["## Prerequisites", "", f"- Cycle: {' -> '.join(cycle) if cycle else 'none'}"]
 
-    lines.append('- Notes without the word "prerequisite":')
-    lines += [f"  - {note}" for note in find_notes_without_prerequisite_wording(graph)]
+    lines.append("- Soft prerequisites:")
+    skills = _skills_by_id(graph)
+    for edge in find_soft_prerequisites(graph):
+        prerequisite_name = skills[edge.prerequisite_id].name
+        skill_name = skills[edge.skill_id].name
+        lines.append(f"  - {prerequisite_name} before {skill_name}: {edge.note or 'no note'}")
 
     lines.append("- Prerequisites that are harder than the skill that follows:")
     for before, after in find_difficulty_inversions(graph):

@@ -5,17 +5,22 @@ Attributes that only some sources provide are optional (ADR-0002).
 
 from collections import Counter
 from collections.abc import Hashable, Iterable, Set
-from typing import Annotated, Literal, Self
+from typing import Annotated, Literal, Self, get_args
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 # Value sets: the sample's README plus the values its data uses.
 Economy = Literal["Digital", "Care", "Green"]
+# The order of each ranked value set is its rank, from lowest to highest.
 Difficulty = Literal["Foundation", "Intermediate", "Advanced"]
+DIFFICULTY_ORDER: tuple[Difficulty, ...] = get_args(Difficulty)
 Transferability = Literal["High", "Medium", "Low"]
 Seniority = Literal["Junior", "Mid", "Mid-Senior", "Senior"]
+PrerequisiteStrength = Literal["hard", "soft"]
 # The Skills Framework scales: 1 to 6 for technical skills, words for critical core skills.
-ProficiencyLevel = Annotated[int, Field(ge=1, le=6)] | Literal["Basic", "Intermediate", "Advanced"]
+CoreSkillLevel = Literal["Basic", "Intermediate", "Advanced"]
+CORE_SKILL_LEVEL_ORDER: tuple[CoreSkillLevel, ...] = get_args(CoreSkillLevel)
+ProficiencyLevel = Annotated[int, Field(ge=1, le=6)] | CoreSkillLevel
 
 
 class _Record(BaseModel):
@@ -93,6 +98,7 @@ class Prerequisite(_Record):
 
     prerequisite_id: str
     skill_id: str
+    strength: PrerequisiteStrength = "hard"
     note: str | None = None
 
 

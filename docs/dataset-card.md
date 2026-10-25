@@ -56,7 +56,7 @@ The source model reads the file with its own field names. The build step maps ea
 | `courses[].skill_ids[]` | `CourseSkill` records | one record per skill |
 | `edges.sector_has_track[]` | (check only) | must agree with `skill_tracks[].sector_id` |
 | `edges.skill_required_by_role[]` | `RoleRequirement` | `source` is the skill, `target` is the role |
-| `edges.skill_prerequisite_of[]` | `Prerequisite` | `source` comes before `target`; `note` is kept |
+| `edges.skill_prerequisite_of[]` | `Prerequisite` | `source` comes before `target`; `note` is kept and gives the strength |
 | `sample_learner_profiles[]` | `LearnerProfile` | test data |
 | `sample_queries[]` | (not mapped) | test data for the natural-language layer |
 
@@ -80,7 +80,7 @@ The system processes the file in two steps:
 Normalisation rules:
 
 - A track's sector comes from `skill_tracks[].sector_id`. The build step checks that `sector_has_track` gives the same pairs.
-- The prerequisite `note` keeps the source's words. How strongly a prerequisite binds is a query decision, not a data rule.
+- The prerequisite `note` keeps the source's words. A note with the word "prerequisite" gives a hard prerequisite; other wording gives a soft one ([ADR-0005](adr/0005-build-learning-paths-from-hard-and-soft-prerequisites.md)).
 - Attributes that only the sample has are optional in the domain model (ADR-0002).
 
 #### Who are the source data producers?
@@ -109,9 +109,9 @@ Run `make audit` to print these numbers. They describe the provided file on 2026
 
 **Prerequisites.**
 
-- 24 notes use the word "prerequisite". The other 6 use weaker words: "supports", "helps with" or "helpful for".
+- 24 prerequisites are hard: their notes use the word "prerequisite". The other 6 are soft: their notes use weaker words such as "supports", "helps with" or "helpful for".
 - One prerequisite goes from a harder skill to an easier one: Generative AI (Intermediate) comes before Prompt Engineering (Foundation).
-- For 7 roles, a required skill needs a prerequisite that the role itself does not list. If a learning path follows every prerequisite, these skills join the path. The largest cases are Learning Experience Designer and EdTech Product Developer, with 6 such skills each. For Learning Experience Designer, the required Prompt Engineering pulls in Generative AI, Machine Learning, Python Programming and Statistical Analysis. That chain starts with two weaker links ("helps with", "helpful for"). The required Learning Analytics pulls in Data Analytics and SQL & Database Management. That chain also has a weaker link ("supports").
+- For 4 roles, a required skill has a hard prerequisite that the role itself does not list, so a learning path adds it ([ADR-0005](adr/0005-build-learning-paths-from-hard-and-soft-prerequisites.md)). The largest case is Cloud Solutions Architect, with 3 such skills. With soft prerequisites counted too, 7 roles would get up to 6 extra skills: for Learning Experience Designer, the chain behind Prompt Engineering would add Generative AI, Machine Learning, Python Programming and Statistical Analysis. A path adds only Data Analytics for this role, through the hard prerequisite of Learning Analytics.
 
 **Links across economies.** Most role requirements stay inside one economy: Digital to Digital 50, Care to Care 12, Green to Green 8. The links across economies are:
 

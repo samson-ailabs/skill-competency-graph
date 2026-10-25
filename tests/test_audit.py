@@ -11,13 +11,13 @@ from skillgraph.audit import (
     find_cross_economy_requirements,
     find_cross_economy_track_skills,
     find_difficulty_inversions,
-    find_notes_without_prerequisite_wording,
     find_prerequisite_cycle,
     find_prerequisites_outside_role,
     find_roles_without_requirements,
     find_skills_without_course,
     find_skills_without_role,
     find_skills_without_track,
+    find_soft_prerequisites,
     render_report,
 )
 from skillgraph.domain import Skill, SkillGraph
@@ -48,6 +48,7 @@ def make_graph(**overrides: Any) -> SkillGraph:
             {
                 "prerequisite_id": "K1",
                 "skill_id": "K2",
+                "strength": "soft",
                 "note": "Data Analytics supports Patient DA",
             }
         ],
@@ -131,6 +132,15 @@ def test_finds_prerequisites_that_a_role_does_not_list() -> None:
     ]
 
 
+def test_does_not_report_a_soft_prerequisite_outside_the_role() -> None:
+    graph = make_graph(
+        role_requirements=[{"role_id": "R2", "skill_id": "K3"}],
+        prerequisites=[{"prerequisite_id": "K1", "skill_id": "K3", "strength": "soft"}],
+    )
+
+    assert find_prerequisites_outside_role(graph) == []
+
+
 def test_does_not_report_a_prerequisite_that_the_role_lists() -> None:
     assert find_prerequisites_outside_role(make_graph()) == []
 
@@ -189,10 +199,10 @@ def test_ignores_economies_that_a_source_does_not_give() -> None:
     assert find_cross_economy_prerequisites(graph) == []
 
 
-def test_finds_notes_without_prerequisite_wording() -> None:
-    assert find_notes_without_prerequisite_wording(make_graph()) == [
-        "Data Analytics supports Patient DA"
-    ]
+def test_finds_soft_prerequisites() -> None:
+    edges = find_soft_prerequisites(make_graph())
+
+    assert [edge.note for edge in edges] == ["Data Analytics supports Patient DA"]
 
 
 def test_report_names_the_gaps() -> None:

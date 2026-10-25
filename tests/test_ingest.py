@@ -59,7 +59,16 @@ def test_nodes_keep_attributes_but_not_references_or_absent_values() -> None:
         ("HAS", [{"start": "S1", "end": "T1", "properties": {}}]),
         ("CONTAINS", [{"start": "T1", "end": "K2", "properties": {}}]),
         ("REQUIRED_BY", [{"start": "K2", "end": "R1", "properties": {"proficiency_level": 3}}]),
-        ("PREREQUISITE_OF", [{"start": "K1", "end": "K2", "properties": {"note": "needed first"}}]),
+        (
+            "PREREQUISITE_OF",
+            [
+                {
+                    "start": "K1",
+                    "end": "K2",
+                    "properties": {"strength": "hard", "note": "needed first"},
+                }
+            ],
+        ),
         ("TEACHES", [{"start": "C1", "end": "K2", "properties": {}}]),
         (
             "IN_SECTOR",
@@ -121,6 +130,7 @@ def test_write_deletes_records_that_the_source_dropped(empty_database: Driver) -
     assert "Role" not in counts
     assert "PREREQUISITE_OF" not in counts
     assert counts["Skill"] == 2
+    assert counts["CONTAINS"] == 1
 
 
 @pytest.mark.neo4j
@@ -145,7 +155,7 @@ def test_write_deletes_properties_that_the_source_dropped(empty_database: Driver
     records, _, _ = empty_database.execute_query(
         "MATCH (k:Skill {id: 'K1'})-[r:PREREQUISITE_OF]->() RETURN properties(k), properties(r)"
     )
-    assert records[0].values() == [{"id": "K1", "name": "Statistics"}, {}]
+    assert records[0].values() == [{"id": "K1", "name": "Statistics"}, {"strength": "hard"}]
 
 
 @pytest.mark.neo4j
