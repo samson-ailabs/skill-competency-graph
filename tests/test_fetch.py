@@ -1,0 +1,119 @@
+import pytest
+from neo4j import Driver
+
+from skillgraph.domain import Course, Prerequisite, RoleRequirement, Skill, SkillGraph
+from skillgraph.fetch import (
+    fetch_courses,
+    fetch_prerequisites,
+    fetch_role_requirements,
+    fetch_skills,
+)
+from skillgraph.ingest import write_graph
+
+pytestmark = pytest.mark.neo4j
+
+# A prerequisite chain K0 -> K1 -> K2, where K1 also comes before K3.
+GRAPH = SkillGraph.model_validate(
+    {
+        "sectors": [
+            {"id": "S1", "name": "ICT", "economy": "Digital"},
+            {"id": "S2", "name": "Healthcare", "economy": "Care"},
+        ],
+        "tracks": [{"id": "T2", "name": "Health Informatics", "sector_id": "S2"}],
+        "skills": [
+            {"id": "K0", "name": "Python", "economy": "Digital"},
+            {
+                "id": "K1",
+                "name": "Data Analytics",
+                "economy": "Digital",
+                "difficulty": "Foundation",
+            },
+            {"id": "K2", "name": "Machine Learning", "economy": "Digital"},
+            {"id": "K3", "name": "Patient Data Analytics", "economy": "Care"},
+        ],
+        "roles": [
+            {"id": "R1", "name": "Data Scientist", "sector_id": "S1", "economy": "Digital"},
+            {"id": "R2", "name": "Health Data Analyst", "sector_id": "S2", "economy": "Care"},
+            {"id": "R3", "name": "Care Coordinator", "sector_id": "S2", "economy": "Care"},
+        ],
+        "courses": [
+            {"id": "C1", "name": "ML with Python", "provider": "NUS", "duration_hours": 40},
+            {"id": "C2", "name": "Health Analytics", "provider": "SMU", "duration_hours": 20},
+        ],
+        "track_skills": [{"track_id": "T2", "skill_id": "K1"}],
+        "role_requirements": [
+            {"role_id": "R1", "skill_id": "K2", "proficiency_level": 3},
+            {"role_id": "R2", "skill_id": "K1"},
+        ],
+        "prerequisites": [
+            {"prerequisite_id": "K0", "skill_id": "K1"},
+            {"prerequisite_id": "K1", "skill_id": "K2", "note": "needed first"},
+            {"prerequisite_id": "K1", "skill_id": "K3"},
+        ],
+        "course_skills": [
+            {"course_id": "C1", "skill_id": "K0"},
+            {"course_id": "C1", "skill_id": "K2"},
+            {"course_id": "C2", "skill_id": "K3"},
+        ],
+    }
+)
+
+
+@pytest.fixture
+def database(empty_database: Driver) -> Driver:
+    write_graph(empty_database, GRAPH)
+    return empty_database
+
+
+def test_fetches_role_requirements_with_their_level(database: Driver) -> None:
+    assert fetch_role_requirements(database, "R1") == [
+        RoleRequirement(role_id="R1", skill_id="K2", proficiency_level=3)
+    ]
+
+
+def test_role_without_requirements_has_none(database: Driver) -> None:
+    assert fetch_role_requirements(database, "R3") == []
+
+
+def test_unknown_role_fails(database: Driver) -> None:
+    with pytest.raises(LookupError, match="R9"):
+        fetch_role_requirements(database, "R9")
+
+
+def test_fetches_skills_with_their_attributes(database: Driver) -> None:
+    skills = fetch_skills(database, ["K1"])
+
+    assert skills == [
+        Skill(id="K1", name="Data Analytics", economy="Digital", difficulty="Foundation")
+    ]
+
+
+def test_unknown_skill_fails(database: Driver) -> None:
+    with pytest.raises(LookupError, match="K9"):
+        fetch_skills(database, ["K1", "K9"])
+
+
+@pytest.mark.parametrize(
+    ("skill_id", "expected_prerequisites"),
+    [
+        (
+            "K2",
+            {
+                Prerequisite(prerequisite_id="K0", skill_id="K1"),
+                Prerequisite(prerequisite_id="K1", skill_id="K2", note="needed first"),
+            },
+        ),
+        ("K0", set()),
+    ],
+)
+def test_fetches_the_whole_prerequisite_chain(
+    database: Driver, skill_id: str, expected_prerequisites: set[Prerequisite]
+) -> None:
+    assert set(fetch_prerequisites(database, [skill_id])) == expected_prerequisites
+
+
+def test_course_comes_with_every_skill_it_teaches(database: Driver) -> None:
+    course = Course(id="C1", name="ML with Python", provider="NUS", duration_hours=40)
+
+    # Both skills lead to C1; the course must still come once.
+    assert fetch_courses(database, ["K0", "K2"]) == [(course, frozenset({"K0", "K2"}))]
