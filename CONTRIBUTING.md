@@ -62,8 +62,8 @@ Code is read far more often than it is written. Write it the way a careful colle
 Follow PEP 8 casing: `snake_case` functions and variables, `PascalCase` classes, `UPPER_SNAKE` constants, and a leading `_` for module internals.
 
 - **Functions are verbs:** `get_` for cheap lookups, `load_`/`fetch_` for I/O, `build_` to construct, `parse_` to convert text, `rank_`/`find_` for queries. Booleans read as `is_`, `has_` or `can_`.
-- **Variables are nouns that say what they hold:** `missing_skills`, `role_requirements`.
-- **No participle names for state changes.** Don't name a value after what was done to it (`parsed_query`, `processed_rows`, `resolved_data`). Name what it is (`intent`, `rows`, `role`). Use a qualifier only to tell two versions of one thing apart in the same scope (`current_skills` and `target_skills`).
+- **Variables are nouns that say what they hold:** `gaps`, `role_requirements`.
+- **No participles.** Name a value by what it holds (`intent`, `course_skill_ids`), not by what happened to it (`parsed_query`, `taught_ids`, `found`).
 - **Avoid vague names** (`data`, `info`, `result`, `item`, `handle`, `manager`, `utils`), types in names (`skill_list`), and negated booleans (`is_not_valid`).
 - **No ad-hoc abbreviations.** Allowed: `id`, `url`, `llm`, `db`, `nl`.
 - **One word per concept**, as listed in the glossary. A field keeps one name in code, Cypher and docs.
