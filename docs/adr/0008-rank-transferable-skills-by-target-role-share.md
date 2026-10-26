@@ -50,4 +50,9 @@ Chosen option: "The share of target-economy roles that require the skill". A rol
 
 **Labour-flow relatedness** was rejected because the data has no worker movements.
 
-Sources: Neffke and Henning, "Skill relatedness and firm diversification", Strategic Management Journal, 2013; Dawson, Williams and Rizoiu, "Skill-driven recommendations for job transition pathways", PLOS ONE, 2021; Alabdulkareem et al., "Unpacking the polarization of workplace skills", Science Advances, 2018; ESCO skill reusability levels (esco.ec.europa.eu/en/escopedia/Skill-reusability-level).
+Sources:
+
+- Neffke and Henning, "Skill relatedness and firm diversification", Strategic Management Journal, 2013
+- Dawson, Williams and Rizoiu, "Skill-driven recommendations for job transition pathways", PLOS ONE, 2021
+- Alabdulkareem et al., "Unpacking the polarization of workplace skills", Science Advances, 2018
+- [ESCO skill reusability levels](https://esco.ec.europa.eu/en/escopedia/Skill-reusability-level)

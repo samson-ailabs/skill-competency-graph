@@ -46,4 +46,14 @@ Chosen option: "The LLM returns a typed intent". This is the routing workflow th
 
 **A trained classifier** was rejected because it needs training data for every change of the kinds, and it extracts no names either.
 
-Sources: Anthropic, "Building effective agents" (anthropic.com/engineering/building-effective-agents); Neo4j, "Text2Cypher guide" (neo4j.com/blog/genai/text2cypher-guide); Neo4j GraphRAG pattern catalog, Text2Cypher (graphrag.com/reference/graphrag/text2cypher); Feng, Papicchio and Rahman, "CypherBench: Towards Precise Retrieval over Full-scale Modern Knowledge Graphs in the LLM Era", preprint, 2025 (arXiv:2412.18702); Pedro, Castro, Carreira and Santos, "From Prompt Injections to SQL Injection Attacks: How Protected is Your LLM-Integrated Web Application?", ICSE 2025 (arXiv:2308.01990); OWASP Top 10 for LLM Applications 2025, LLM06 Excessive Agency (genai.owasp.org); Anthropic structured outputs (platform.claude.com/docs/en/build-with-claude/structured-outputs); OpenAI structured outputs (developers.openai.com/api/docs/guides/structured-outputs); Anthropic tool use (platform.claude.com/docs/en/agents-and-tools/tool-use/define-tools).
+Sources:
+
+- Anthropic, [Building effective agents](https://www.anthropic.com/engineering/building-effective-agents)
+- Neo4j, [Text2Cypher guide](https://neo4j.com/blog/genai/text2cypher-guide/)
+- Neo4j GraphRAG pattern catalog, [Text2Cypher](https://graphrag.com/reference/graphrag/text2cypher/)
+- Feng, Papicchio and Rahman, ["CypherBench: Towards Precise Retrieval over Full-scale Modern Knowledge Graphs in the LLM Era"](https://arxiv.org/abs/2412.18702), preprint, 2025
+- Pedro, Castro, Carreira and Santos, ["From Prompt Injections to SQL Injection Attacks: How Protected is Your LLM-Integrated Web Application?"](https://arxiv.org/abs/2308.01990), ICSE 2025
+- OWASP, [LLM06 Excessive Agency](https://genai.owasp.org/llmrisk/llm062025-excessive-agency/), Top 10 for LLM Applications 2025
+- Anthropic, [structured outputs](https://platform.claude.com/docs/en/build-with-claude/structured-outputs)
+- OpenAI, [structured outputs](https://developers.openai.com/api/docs/guides/structured-outputs)
+- Anthropic, [define tools](https://platform.claude.com/docs/en/agents-and-tools/tool-use/define-tools)

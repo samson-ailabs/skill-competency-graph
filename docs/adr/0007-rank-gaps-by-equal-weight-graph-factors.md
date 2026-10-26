@@ -53,4 +53,11 @@ The rules:
 
 **The number of roles that need a skill** was rejected as a factor. It measures how widely a skill is needed, which is the SDFE report's measure of transferability. In a trial on the full framework, it put generic skills first.
 
-Sources: O*NET scales (onetonline.org/help/online/scales); LinkedIn Skills Genome (engineering.linkedin.com/blog/2019/how-we-mapped-the-skills-genome-of-emerging-jobs); OECD/JRC Handbook on Constructing Composite Indicators; Dawes, "The robust beauty of improper linear models", 1979; Alabdulkareem et al., "Unpacking the polarization of workplace skills", Science Advances, 2018; knowledge space theory (en.wikipedia.org/wiki/Knowledge_space).
+Sources:
+
+- [O*NET scales](https://www.onetonline.org/help/online/scales)
+- [LinkedIn, how we mapped the skills genome of emerging jobs](https://engineering.linkedin.com/blog/2019/how-we-mapped-the-skills-genome-of-emerging-jobs)
+- OECD/JRC Handbook on Constructing Composite Indicators
+- Dawes, "The robust beauty of improper linear models", 1979
+- Alabdulkareem et al., "Unpacking the polarization of workplace skills", Science Advances, 2018
+- [Knowledge space theory](https://en.wikipedia.org/wiki/Knowledge_space)

@@ -59,4 +59,14 @@ Chosen option: "An exact match first, then a decision model that chooses among g
 
 **The OpenAI Decisions API** offers the same kind of model. It was the second choice: on the dev names, it was less sure of exact titles and chose one wrong skill with high probability.
 
-Sources: TypeSafe Jev (docs.typesafe.ai); OpenAI Decisions API (developers.openai.com/api/docs/guides/decisions); Bielinski and Brazier, "From Retrieval to Ranking: A Two-Stage Neural Framework for Automated Skill Extraction", RecSys in HR 2025 (ceur-ws.org/Vol-4046); Llamas et al., "COTECMAR–UTB at TalentCLEF 2025: Linking Job Titles and ESCO Skills with Sentence Transformer Embeddings", CLEF 2025 (ceur-ws.org/Vol-4038); Lightcast skills (kb.lightcast.io/en/articles/7216059-lightcast-skills); Rasa synonyms and lookup tables (rasa.com/docs/reference/primitives/training-data-format); spaCy EntityRuler (spacy.io/usage/rule-based-matching); Neo4j full-text indexes (neo4j.com/docs/cypher-manual/current/indexes/semantic-indexes/full-text-indexes); RapidFuzz (github.com/rapidfuzz/RapidFuzz).
+Sources:
+
+- [TypeSafe Jev](https://docs.typesafe.ai)
+- [OpenAI Decisions API](https://developers.openai.com/api/docs/guides/decisions)
+- Bielinski and Brazier, ["From Retrieval to Ranking: A Two-Stage Neural Framework for Automated Skill Extraction"](https://ceur-ws.org/Vol-4046/RecSysHR2025-paper_5.pdf), RecSys in HR 2025
+- Llamas et al., ["COTECMAR–UTB at TalentCLEF 2025: Linking Job Titles and ESCO Skills with Sentence Transformer Embeddings"](https://ceur-ws.org/Vol-4038/paper_368.pdf), CLEF 2025
+- [Lightcast skills](https://kb.lightcast.io/en/articles/7216059-lightcast-skills)
+- [Rasa synonyms and lookup tables](https://rasa.com/docs/reference/primitives/training-data-format)
+- [spaCy EntityRuler](https://spacy.io/usage/rule-based-matching)
+- [Neo4j full-text indexes](https://neo4j.com/docs/cypher-manual/current/indexes/semantic-indexes/full-text-indexes)
+- [RapidFuzz](https://github.com/rapidfuzz/RapidFuzz)
