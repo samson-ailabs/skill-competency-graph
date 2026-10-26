@@ -10,6 +10,7 @@ from skillgraph.domain import (
     CourseOffer,
     Economy,
     EconomyEvidence,
+    EntityKind,
     Prerequisite,
     RoleDemand,
     RoleRequirement,
@@ -85,6 +86,22 @@ def fetch_names(driver: Driver, ids: Collection[str]) -> dict[str, str]:
         ids=list(ids),
     )
     return {record["id"]: record["name"] for record in records}
+
+
+def fetch_entity_names(driver: Driver) -> dict[EntityKind, dict[str, str]]:
+    """Returns the name of every role and every skill, by kind and ID."""
+    records, _, _ = driver.execute_query(
+        """
+        MATCH (role:Role) RETURN 'role' AS kind, role.id AS id, role.name AS name
+        UNION ALL
+        MATCH (skill:Skill) RETURN 'skill' AS kind, skill.id AS id, skill.name AS name
+        """
+    )
+
+    names_by_kind: dict[EntityKind, dict[str, str]] = {"role": {}, "skill": {}}
+    for record in records:
+        names_by_kind[record["kind"]][record["id"]] = record["name"]
+    return names_by_kind
 
 
 def fetch_skills(driver: Driver, skill_ids: list[str]) -> list[Skill]:

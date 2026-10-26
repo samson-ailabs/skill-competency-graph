@@ -85,6 +85,7 @@ Follow PEP 8 casing: `snake_case` functions and variables, `PascalCase` classes,
 | path | an ordered list of skills to learn toward a target role |
 | evidence | the graph facts that support a score or a claim |
 | intent | the typed request that the LLM extracts from a question |
+| mention | a role or skill name as the learner wrote it in a question, before it is matched to a graph ID |
 
 ## Comments and docstrings
 

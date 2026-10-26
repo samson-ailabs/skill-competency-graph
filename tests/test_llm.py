@@ -1,7 +1,6 @@
-import os
+from collections.abc import Callable
 
 import pytest
-from dotenv import dotenv_values
 from langchain.chat_models import init_chat_model
 from pydantic import BaseModel
 
@@ -18,13 +17,9 @@ class Sum(BaseModel):
         ("anthropic:claude-sonnet-5-5", "ANTHROPIC_API_KEY"),
     ],
 )
-def test_returns_typed_output(llm_model: str, key_name: str) -> None:
-    api_key = os.environ.get(key_name) or dotenv_values().get(key_name)
-    if not api_key:
-        pytest.skip(f"{key_name} is not set")
-
+def test_returns_typed_output(llm_model: str, key_name: str, api_key: Callable[[str], str]) -> None:
     # The default method forces a tool call, which new Claude models reject with a 400.
-    model = init_chat_model(llm_model, api_key=api_key).with_structured_output(
+    model = init_chat_model(llm_model, api_key=api_key(key_name)).with_structured_output(
         Sum, method="json_schema"
     )
 

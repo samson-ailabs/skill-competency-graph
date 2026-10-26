@@ -1,4 +1,4 @@
-"""Named settings of the query algorithms, in one place."""
+"""Named settings of the algorithms and of the name resolution, in one place."""
 
 from collections.abc import Mapping
 from typing import Literal
@@ -18,3 +18,18 @@ GAP_FACTOR_WEIGHTS: Mapping[GapFactor, float] = {
     "skill_relatedness": 1.0,
     "sdfe_priority": 1.0,
 }
+
+# The threshold below was tuned on this version; a new version needs it tuned again (ADR-0009).
+DECISION_MODEL = "jev-1.14.0"
+
+# A choice is a match from this probability, tuned on the dev questions only (ADR-0009).
+MATCH_PROBABILITY = 0.8
+
+# A clarification offers only the candidates at least this probable.
+CANDIDATE_PROBABILITY = 0.1
+
+# Jev accepts at most 255 options in one choice question; one of them is "no match".
+MAX_CANDIDATES = 254
+
+# Generous, because a timeout only makes the system ask the learner instead.
+DECISION_TIMEOUT_SECONDS = 30.0

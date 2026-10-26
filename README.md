@@ -28,7 +28,7 @@ The system loads the provided sample in `data/`. The [dataset card](docs/dataset
 ```bash
 make check        # lint, types and unit tests
 make test-neo4j   # integration tests; they clear Neo4j, so run make ingest after
-make test-llm     # calls each LLM provider whose key is in .env or the shell (costs money)
+make test-llm     # calls each model API whose key is in .env or the shell (costs money)
 ```
 
 `make help` lists every command. [CONTRIBUTING.md](CONTRIBUTING.md) has the code, commit and review rules.

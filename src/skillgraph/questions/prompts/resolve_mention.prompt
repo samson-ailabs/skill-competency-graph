@@ -1,0 +1,11 @@
+---
+name: resolve_mention
+version: "1"
+description: Asks the decision model which graph entity a phrase in the learner's question names.
+input:
+  schema:
+    kind: string
+    mention: string
+    no_match: string
+---
+In the learner's question, which {{kind}} does the phrase "{{mention}}" refer to? Choose '{{no_match}}' if it names no listed {{kind}}, or if it could mean several of them.

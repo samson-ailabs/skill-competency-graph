@@ -1,0 +1,9 @@
+---
+name: no_match_option
+version: "1"
+description: Describes the extra choice for a phrase that names no candidate, or several equally.
+input:
+  schema:
+    kind: string
+---
+No listed {{kind}}, or several equally

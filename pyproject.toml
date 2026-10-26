@@ -5,6 +5,9 @@ description = "Knowledge graph over the SkillsFuture dataset, with structured qu
 readme = "README.md"
 requires-python = ">=3.14,<3.15"
 dependencies = [
+    "dotpromptz>=0.2.0",
+    "dotpromptz-handlebars>=0.2.0",
+    "httpx>=0.28.1",
     "langchain>=1.4",
     "langchain-anthropic>=1.7",
     "langchain-openai>=1.7",
@@ -35,7 +38,7 @@ addopts = ["-ra"]
 strict = true
 markers = [
     "neo4j: needs the running Neo4j from compose.yaml (make up)",
-    "llm: calls a real LLM API, which needs a provider key and costs money",
+    "llm: calls a real LLM or decision model API, which needs a key and costs money",
 ]
 
 [tool.ruff]
@@ -71,3 +74,8 @@ convention = "google"
 strict = true
 files = ["src", "tests"]
 plugins = ["pydantic.mypy"]
+
+# The Dotprompt template engine ships no type information.
+[[tool.mypy.overrides]]
+module = ["handlebarrz"]
+ignore_missing_imports = true

@@ -19,6 +19,8 @@ PrerequisiteStrength = Literal["hard", "soft"]
 CoreSkillLevel = Literal["Basic", "Intermediate", "Advanced"]
 CORE_SKILL_LEVEL_ORDER: tuple[CoreSkillLevel, ...] = get_args(CoreSkillLevel)
 ProficiencyLevel = Annotated[int, Field(ge=1, le=6)] | CoreSkillLevel
+# The kinds of entity that a learner names in a question.
+EntityKind = Literal["role", "skill"]
 
 
 class _Record(BaseModel):

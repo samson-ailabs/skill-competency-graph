@@ -11,3 +11,4 @@ class Settings(BaseSettings):
 
     neo4j_uri: str
     neo4j_password: SecretStr
+    typesafe_api_key: SecretStr | None = None

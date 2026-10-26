@@ -4,6 +4,7 @@ from neo4j import Driver
 from skillgraph.database.fetch import (
     fetch_courses,
     fetch_economy_evidence,
+    fetch_entity_names,
     fetch_names,
     fetch_prerequisites,
     fetch_role_demand,
@@ -136,6 +137,17 @@ def test_fetches_the_names_of_entities_of_every_label(database: Driver) -> None:
         "R1": "Data Scientist",
         "C1": "ML with Python",
     }
+
+
+def test_fetches_the_names_of_every_role_and_skill(database: Driver) -> None:
+    names_by_kind = fetch_entity_names(database)
+
+    assert names_by_kind["role"] == {
+        "R1": "Data Scientist",
+        "R2": "Health Data Analyst",
+        "R3": "Care Coordinator",
+    }
+    assert names_by_kind["skill"].keys() == {"K0", "K1", "K2", "K3"}
 
 
 def test_role_demand_of_an_unknown_skill_fails(database: Driver) -> None:

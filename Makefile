@@ -36,7 +36,7 @@ test: ## Unit tests (no Neo4j, no API key)
 test-neo4j: ## Integration tests against the running Neo4j (clears it; run make ingest after)
 	uv run pytest -m neo4j
 
-test-llm: ## Tests that call the configured LLM providers (needs keys, costs money)
+test-llm: ## Tests that call the configured model APIs (needs keys, costs money)
 	uv run pytest -m llm
 
 check: lint typecheck test ## Everything a commit must pass
