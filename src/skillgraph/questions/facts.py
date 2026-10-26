@@ -234,8 +234,8 @@ def _format_course(course: Course) -> str:
 
 
 def _format_courses(courses: Sequence[Course]) -> str:
-    listed = ", ".join(_format_course(course) for course in courses[:MAX_LISTED_ITEMS])
+    course_list = ", ".join(_format_course(course) for course in courses[:MAX_LISTED_ITEMS])
     if len(courses) <= MAX_LISTED_ITEMS:
-        return listed
+        return course_list
 
-    return f"{listed}, and {len(courses) - MAX_LISTED_ITEMS} more"
+    return f"{course_list}, and {len(courses) - MAX_LISTED_ITEMS} more"

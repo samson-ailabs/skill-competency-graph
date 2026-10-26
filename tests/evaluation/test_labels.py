@@ -41,7 +41,7 @@ def test_outcome_gives_its_label(outcome: Outcome, label: dict[str, Any]) -> Non
 
 
 @pytest.mark.parametrize(
-    ("label", "trimmed_label"),
+    ("label", "label_core"),
     [
         (
             {"kind": "clarification", "reason": "unknown_role", "mention": "a nurse"},
@@ -54,9 +54,9 @@ def test_outcome_gives_its_label(outcome: Outcome, label: dict[str, Any]) -> Non
     ],
 )
 def test_label_loses_the_parts_that_the_score_ignores(
-    label: dict[str, Any], trimmed_label: dict[str, Any]
+    label: dict[str, Any], label_core: dict[str, Any]
 ) -> None:
-    assert trim_label(label) == trimmed_label
+    assert trim_label(label) == label_core
 
 
 def test_loads_the_questions_of_a_file(tmp_path: Path) -> None:

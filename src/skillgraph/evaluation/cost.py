@@ -25,13 +25,12 @@ def price_usage(usage_by_model: Mapping[str, UsageMetadata]) -> float:
         token_details = cast("dict[str, int]", usage.get("input_token_details", {}))
         cache_reads = token_details.get("cache_read", 0)
         cache_writes = token_details.get("ephemeral_5m_input_tokens", 0)
-        uncached_tokens = usage["input_tokens"] - cache_reads - cache_writes
+        plain_input_tokens = usage["input_tokens"] - cache_reads - cache_writes
 
-        billed_input_tokens = (
-            uncached_tokens + cache_reads * _CACHE_READ_SHARE + cache_writes * _CACHE_WRITE_SHARE
+        input_cost = input_price * (
+            plain_input_tokens + cache_reads * _CACHE_READ_SHARE + cache_writes * _CACHE_WRITE_SHARE
         )
-        cost += (
-            billed_input_tokens * input_price + usage["output_tokens"] * output_price
-        ) / 1_000_000
+        output_cost = output_price * usage["output_tokens"]
+        cost += (input_cost + output_cost) / 1_000_000
 
     return cost

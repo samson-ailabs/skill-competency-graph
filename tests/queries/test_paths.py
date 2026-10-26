@@ -46,12 +46,12 @@ def test_learner_skill_ends_a_prerequisite_chain() -> None:
 
 
 def test_soft_prerequisite_is_a_recommendation_not_a_step() -> None:
-    soft = prerequisite("K4", "K5", "soft")
+    edge = prerequisite("K4", "K5", "soft")
 
-    path = find_learning_path([], require("K5"), [soft], SKILLS)
+    path = find_learning_path([], require("K5"), [edge], SKILLS)
 
     assert [step.skill_id for step in path.steps] == ["K5"]
-    assert path.recommendations == [soft]
+    assert path.recommendations == [edge]
 
 
 def test_soft_prerequisite_orders_skills_already_on_the_path() -> None:
