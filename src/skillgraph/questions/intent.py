@@ -3,6 +3,7 @@
 from typing import Literal
 
 from langchain_core.language_models import BaseChatModel
+from langchain_core.messages import SystemMessage
 from pydantic import BaseModel, ConfigDict, Field
 
 from skillgraph.domain import Economy
@@ -97,6 +98,16 @@ class _IntentReply(_Intent):
 
 def parse_question(model: BaseChatModel, question: str) -> Intent:
     """Returns the intent of the question, with each name as the learner wrote it."""
-    instructions = render_prompt("parse_question", {})
-    reply = ask_chat_model(model, _IntentReply, [("system", instructions), ("user", question)])
+    # The intent schema goes with the instructions, so together they pass the provider's
+    # minimum cacheable length.
+    instructions = SystemMessage(
+        [
+            {
+                "type": "text",
+                "text": render_prompt("parse_question", {}),
+                "cache_control": {"type": "ephemeral"},
+            }
+        ]
+    )
+    reply = ask_chat_model(model, _IntentReply, [instructions, ("user", question)])
     return reply.intent

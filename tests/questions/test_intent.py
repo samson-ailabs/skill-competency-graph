@@ -2,6 +2,7 @@ from collections.abc import Callable
 from typing import Any
 
 import pytest
+from langchain_core.messages import SystemMessage
 from pydantic import BaseModel, SecretStr, ValidationError
 from stubs import build_stub_model
 
@@ -58,10 +59,19 @@ def test_question_goes_to_the_model_after_the_system_prompt() -> None:
 
     parse_question(model, "What's the weather?")
 
-    [(system_role, system_text), user_message] = model.calls[0]
-    assert system_role == "system"
-    assert "Copy every role and skill name exactly" in system_text
+    [system_message, user_message] = model.calls[0]
+    assert isinstance(system_message, SystemMessage)
+    assert "Copy every role and skill name exactly" in system_message.text
     assert user_message == ("user", "What's the weather?")
+
+
+def test_system_prompt_is_marked_for_the_prompt_cache() -> None:
+    model = build_stub_model({"kind": "out_of_scope"})
+
+    parse_question(model, "What's the weather?")
+
+    [system_block] = model.calls[0][0].content
+    assert system_block["cache_control"] == {"type": "ephemeral"}
 
 
 def test_economy_outside_the_three_fails() -> None:
