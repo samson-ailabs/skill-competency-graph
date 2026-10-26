@@ -11,7 +11,8 @@ Economy = Literal["Digital", "Care", "Green"]
 # The order of each ranked value set is its rank, from lowest to highest.
 Difficulty = Literal["Foundation", "Intermediate", "Advanced"]
 DIFFICULTY_ORDER: tuple[Difficulty, ...] = get_args(Difficulty)
-Transferability = Literal["High", "Medium", "Low"]
+Transferability = Literal["Low", "Medium", "High"]
+TRANSFERABILITY_ORDER: tuple[Transferability, ...] = get_args(Transferability)
 Seniority = Literal["Junior", "Mid", "Mid-Senior", "Senior"]
 PrerequisiteStrength = Literal["hard", "soft"]
 # The Skills Framework scales: 1 to 6 for technical skills, words for critical core skills.
@@ -59,6 +60,14 @@ class Skill(_Record):
             return len(DIFFICULTY_ORDER)
 
         return DIFFICULTY_ORDER.index(self.difficulty)
+
+    @property
+    def transferability_rank(self) -> int:
+        """The rank of the transferability label from the lowest; a skill without one is -1."""
+        if self.transferability is None:
+            return -1
+
+        return TRANSFERABILITY_ORDER.index(self.transferability)
 
 
 class Role(_Record):
@@ -119,6 +128,16 @@ class RoleDemand(NamedTuple):
 
     role_ids_by_skill: dict[str, frozenset[str]]
     total_roles: int
+
+
+class EconomyEvidence(NamedTuple):
+    """The graph facts that tie skills of one economy to another economy."""
+
+    source_skills: list[Skill]
+    target_role_count: int
+    target_role_ids_by_skill: dict[str, frozenset[str]]
+    target_track_ids_by_skill: dict[str, frozenset[str]]
+    target_skill_ids_by_skill: dict[str, frozenset[str]]
 
 
 class CourseOffer(NamedTuple):

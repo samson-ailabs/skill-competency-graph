@@ -1,10 +1,14 @@
 """Reads parts of the skill graph from Neo4j into domain records (ADR-0004)."""
 
+from typing import LiteralString
+
 from neo4j import Driver
 
 from skillgraph.domain import (
     Course,
     CourseOffer,
+    Economy,
+    EconomyEvidence,
     Prerequisite,
     RoleDemand,
     RoleRequirement,
@@ -117,3 +121,81 @@ def fetch_courses(driver: Driver, skill_ids: list[str]) -> list[CourseOffer]:
         CourseOffer(Course.model_validate(record["course"]), frozenset(record["skill_ids"]))
         for record in records
     ]
+
+
+def fetch_economy_evidence(
+    driver: Driver, source_economy: Economy, target_economy: Economy
+) -> EconomyEvidence:
+    """Returns the source economy's skills and the graph facts that tie them to the target.
+
+    Raises:
+        ValueError: The two economies are the same, so nothing transfers.
+    """
+    if source_economy == target_economy:
+        raise ValueError(f"source and target are both the {source_economy} economy")
+
+    skill_records, _, _ = driver.execute_query(
+        "MATCH (skill:Skill {economy: $source}) RETURN properties(skill) AS skill",
+        source=source_economy,
+    )
+    source_skills = [Skill.model_validate(record["skill"]) for record in skill_records]
+
+    target_role_count = _fetch_role_count(driver, target_economy)
+
+    role_ids_by_skill = _fetch_ids_by_skill(
+        driver,
+        """
+        MATCH (skill:Skill {economy: $source})-[:REQUIRED_BY]->(role:Role)
+              -[:IN_SECTOR]->(:Sector {economy: $target})
+        RETURN skill.id AS skill_id, collect(role.id) AS ids
+        """,
+        source_economy,
+        target_economy,
+    )
+
+    track_ids_by_skill = _fetch_ids_by_skill(
+        driver,
+        """
+        MATCH (:Sector {economy: $target})-[:HAS]->(track:Track)
+              -[:CONTAINS]->(skill:Skill {economy: $source})
+        RETURN skill.id AS skill_id, collect(track.id) AS ids
+        """,
+        source_economy,
+        target_economy,
+    )
+
+    target_skill_ids_by_skill = _fetch_ids_by_skill(
+        driver,
+        """
+        MATCH (skill:Skill {economy: $source})-[:PREREQUISITE_OF]->(next:Skill {economy: $target})
+        RETURN skill.id AS skill_id, collect(next.id) AS ids
+        """,
+        source_economy,
+        target_economy,
+    )
+
+    return EconomyEvidence(
+        source_skills,
+        target_role_count,
+        role_ids_by_skill,
+        track_ids_by_skill,
+        target_skill_ids_by_skill,
+    )
+
+
+def _fetch_role_count(driver: Driver, economy: Economy) -> int:
+    records, _, _ = driver.execute_query(
+        """
+        MATCH (role:Role)-[:IN_SECTOR]->(:Sector {economy: $economy})
+        RETURN count(role) AS role_count
+        """,
+        economy=economy,
+    )
+    return int(records[0]["role_count"])
+
+
+def _fetch_ids_by_skill(
+    driver: Driver, query: LiteralString, source_economy: Economy, target_economy: Economy
+) -> dict[str, frozenset[str]]:
+    records, _, _ = driver.execute_query(query, source=source_economy, target=target_economy)
+    return {record["skill_id"]: frozenset(record["ids"]) for record in records}

@@ -4,6 +4,7 @@ from neo4j import Driver
 from skillgraph.domain import Course, Prerequisite, RoleDemand, RoleRequirement, Skill, SkillGraph
 from skillgraph.fetch import (
     fetch_courses,
+    fetch_economy_evidence,
     fetch_prerequisites,
     fetch_role_demand,
     fetch_role_requirements,
@@ -20,7 +21,10 @@ GRAPH = SkillGraph.model_validate(
             {"id": "S1", "name": "ICT", "economy": "Digital"},
             {"id": "S2", "name": "Healthcare", "economy": "Care"},
         ],
-        "tracks": [{"id": "T2", "name": "Health Informatics", "sector_id": "S2"}],
+        "tracks": [
+            {"id": "T1", "name": "Data", "sector_id": "S1"},
+            {"id": "T2", "name": "Health Informatics", "sector_id": "S2"},
+        ],
         "skills": [
             {"id": "K0", "name": "Python", "economy": "Digital"},
             {
@@ -41,7 +45,10 @@ GRAPH = SkillGraph.model_validate(
             {"id": "C1", "name": "ML with Python", "provider": "NUS", "duration_hours": 40},
             {"id": "C2", "name": "Health Analytics", "provider": "SMU", "duration_hours": 20},
         ],
-        "track_skills": [{"track_id": "T2", "skill_id": "K1"}],
+        "track_skills": [
+            {"track_id": "T1", "skill_id": "K0"},
+            {"track_id": "T2", "skill_id": "K1"},
+        ],
         "role_requirements": [
             {"role_id": "R1", "skill_id": "K2", "proficiency_level": 3},
             {"role_id": "R2", "skill_id": "K1"},
@@ -93,6 +100,29 @@ def test_fetches_the_roles_that_require_each_skill(database: Driver) -> None:
     assert fetch_role_demand(database, ["K1", "K2", "K3"]) == RoleDemand(
         {"K1": frozenset({"R2"}), "K2": frozenset({"R1"}), "K3": frozenset()}, total_roles=3
     )
+
+
+def test_fetches_what_ties_one_economy_to_another(database: Driver) -> None:
+    evidence = fetch_economy_evidence(database, "Digital", "Care")
+
+    assert sorted(digital_skill.id for digital_skill in evidence.source_skills) == [
+        "K0",
+        "K1",
+        "K2",
+    ]
+    assert evidence.target_role_count == 2
+    assert evidence.target_role_ids_by_skill == {"K1": frozenset({"R2"})}
+    assert evidence.target_track_ids_by_skill == {"K1": frozenset({"T2"})}
+    assert evidence.target_skill_ids_by_skill == {"K1": frozenset({"K3"})}
+
+
+def test_same_source_and_target_economy_fails(database: Driver) -> None:
+    with pytest.raises(ValueError, match="Digital"):
+        fetch_economy_evidence(database, "Digital", "Digital")
+
+
+def test_economy_without_sectors_has_no_target_roles(database: Driver) -> None:
+    assert fetch_economy_evidence(database, "Digital", "Green").target_role_count == 0
 
 
 def test_role_demand_of_an_unknown_skill_fails(database: Driver) -> None:

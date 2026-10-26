@@ -156,4 +156,4 @@ The sample's transferability is a label for each skill, not a value for a pair o
 - Follow the file, not its README. Where the README documents a value that the file does not use, such as Junior seniority, the domain model accepts it.
 - Treat prerequisites, difficulty, economy, transferability, seniority and course links as sample-only. A query that uses them must still work when a source does not give them.
 - When a learning path needs a skill that no course teaches, report it instead of dropping the skill.
-- Base transferability between economies on graph evidence, and say so when the graph has none, as for Digital and Green.
+- Base transferability between economies on graph evidence, and say so when the graph has none, such as from Digital to Green ([ADR-0008](adr/0008-rank-transferable-skills-by-target-role-share.md)).
