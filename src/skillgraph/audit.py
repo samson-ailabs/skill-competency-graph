@@ -1,7 +1,4 @@
-"""Data audit of a skill graph: counts, completeness, coverage gaps and links across economies.
-
-Run `make audit` to print the report for the provided dataset.
-"""
+"""Data audit of a skill graph: counts, completeness, coverage gaps and links across economies."""
 
 import sys
 from collections import Counter

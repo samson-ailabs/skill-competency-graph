@@ -78,10 +78,7 @@ def build_relationship_batches(graph: SkillGraph) -> list[RelationshipBatch]:
 
 
 def write_graph(driver: Driver, graph: SkillGraph) -> None:
-    """Makes the database hold exactly this graph: it merges every record and deletes the rest.
-
-    Only the labels and relationship types of the schema are touched.
-    """
+    """Makes the schema's nodes and relationships hold exactly this graph, and nothing more."""
     node_batches = build_node_batches(graph)
 
     # Neo4j runs schema changes in their own transactions, apart from data writes.

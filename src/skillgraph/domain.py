@@ -1,7 +1,4 @@
-"""Canonical domain model of the skill graph, independent of any source format.
-
-Attributes that only some sources provide are optional (ADR-0002).
-"""
+"""Canonical domain model of the skill graph, independent of any source format (ADR-0002)."""
 
 from collections import Counter
 from collections.abc import Hashable, Iterable, Set
