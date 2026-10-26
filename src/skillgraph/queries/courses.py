@@ -7,7 +7,7 @@ import numpy as np
 from scipy.optimize import Bounds, LinearConstraint, milp
 
 from skillgraph.domain import DIFFICULTY_ORDER, Course, CourseOffer, Skill
-from skillgraph.queries.tuning import COURSE_PLAN_TIME_LIMIT_SECONDS
+from skillgraph.tuning import COURSE_PLAN_TIME_LIMIT_SECONDS
 
 
 class PlanCourse(NamedTuple):
