@@ -2,14 +2,12 @@
 
 from typing import Literal
 
-from langchain.chat_models import init_chat_model
 from langchain_core.language_models import BaseChatModel
 from pydantic import BaseModel, ConfigDict, Field
 
-from skillgraph.config import Settings
 from skillgraph.domain import Economy
+from skillgraph.llm import ask_chat_model
 from skillgraph.questions.templates import render_prompt
-from skillgraph.tuning import CHAT_MODEL
 
 # The class docstrings and field descriptions are part of the schema that the LLM reads.
 
@@ -97,23 +95,8 @@ class _IntentReply(_Intent):
     intent: Intent
 
 
-def build_chat_model(settings: Settings) -> BaseChatModel:
-    """Returns the chat model that parses questions and phrases answers.
-
-    Raises:
-        ValueError: No Anthropic API key is set.
-    """
-    if settings.anthropic_api_key is None:
-        raise ValueError("ANTHROPIC_API_KEY is not set; it is needed to parse questions")
-
-    return init_chat_model(CHAT_MODEL, api_key=settings.anthropic_api_key.get_secret_value())
-
-
 def parse_question(model: BaseChatModel, question: str) -> Intent:
     """Returns the intent of the question, with each name as the learner wrote it."""
-    parser = model.with_structured_output(_IntentReply, method="json_schema")
-    reply = parser.invoke([("system", render_prompt("parse_question", {})), ("user", question)])
-    if not isinstance(reply, _IntentReply):
-        raise TypeError(f"structured output returned {type(reply).__name__}")
-
+    instructions = render_prompt("parse_question", {})
+    reply = ask_chat_model(model, _IntentReply, [("system", instructions), ("user", question)])
     return reply.intent

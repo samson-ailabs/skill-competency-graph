@@ -8,8 +8,8 @@ from stubs import StubModel, build_stub_client, build_stub_model
 
 from skillgraph.config import Settings
 from skillgraph.domain import EntityKind
+from skillgraph.llm import build_chat_model
 from skillgraph.questions.flow import ask_question, build_flow
-from skillgraph.questions.intent import build_chat_model
 from skillgraph.questions.request import (
     Clarification,
     GapAnalysisRequest,
@@ -19,6 +19,7 @@ from skillgraph.questions.request import (
     TransferabilityRequest,
 )
 from skillgraph.questions.resolve import NO_MATCH, build_decision_client
+from skillgraph.tuning import CHAT_MODEL
 
 NAMES: dict[EntityKind, dict[str, str]] = {
     "role": {
@@ -187,7 +188,8 @@ def test_learner_answers_a_clarification_in_their_own_words(
         anthropic_api_key=SecretStr(api_key("ANTHROPIC_API_KEY")),
         typesafe_api_key=SecretStr(api_key("TYPESAFE_API_KEY")),
     )
-    flow = build_flow(build_chat_model(settings), build_decision_client(settings), NAMES)
+    chat_model = build_chat_model(settings, CHAT_MODEL)
+    flow = build_flow(chat_model, build_decision_client(settings), NAMES)
     conversation_id = str(uuid4())
 
     clarification = ask_question(flow, conversation_id, "What skills does a data analyst need?")

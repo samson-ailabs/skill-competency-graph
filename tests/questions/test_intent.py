@@ -6,6 +6,7 @@ from pydantic import BaseModel, SecretStr, ValidationError
 from stubs import build_stub_model
 
 from skillgraph.config import Settings
+from skillgraph.llm import build_chat_model
 from skillgraph.questions.intent import (
     ClarificationIntent,
     CourseSuggestionIntent,
@@ -15,9 +16,9 @@ from skillgraph.questions.intent import (
     OutOfScopeIntent,
     RoleSkillsIntent,
     TransferabilityIntent,
-    build_chat_model,
     parse_question,
 )
+from skillgraph.tuning import CHAT_MODEL
 
 
 @pytest.mark.parametrize(
@@ -73,15 +74,6 @@ def test_economy_outside_the_three_fails() -> None:
 
     with pytest.raises(ValidationError):
         parse_question(build_stub_model(reply), "Which Blue skills transfer to Green?")
-
-
-def test_missing_key_fails_before_any_call() -> None:
-    settings = Settings(
-        neo4j_uri="bolt://unused", neo4j_password=SecretStr("unused"), anthropic_api_key=None
-    )
-
-    with pytest.raises(ValueError, match="ANTHROPIC_API_KEY"):
-        build_chat_model(settings)
 
 
 @pytest.mark.llm
@@ -144,4 +136,4 @@ def test_real_model_parses_each_kind_of_question(
         anthropic_api_key=SecretStr(api_key("ANTHROPIC_API_KEY")),
     )
 
-    assert parse_question(build_chat_model(settings), question) == expected
+    assert parse_question(build_chat_model(settings, CHAT_MODEL), question) == expected

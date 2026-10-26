@@ -2,11 +2,24 @@ from collections.abc import Callable
 
 import pytest
 from langchain.chat_models import init_chat_model
-from pydantic import BaseModel
+from pydantic import BaseModel, SecretStr
+
+from skillgraph.config import Settings
+from skillgraph.llm import build_chat_model
+from skillgraph.tuning import CHAT_MODEL
 
 
 class Sum(BaseModel):
     value: int
+
+
+def test_missing_key_fails_before_any_call() -> None:
+    settings = Settings(
+        neo4j_uri="bolt://unused", neo4j_password=SecretStr("unused"), anthropic_api_key=None
+    )
+
+    with pytest.raises(ValueError, match="ANTHROPIC_API_KEY"):
+        build_chat_model(settings, CHAT_MODEL)
 
 
 @pytest.mark.llm

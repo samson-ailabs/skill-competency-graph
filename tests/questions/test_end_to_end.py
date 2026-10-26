@@ -7,12 +7,13 @@ from pydantic import SecretStr
 
 from skillgraph.config import Settings
 from skillgraph.database.fetch import fetch_catalogue_names, fetch_entity_names
+from skillgraph.llm import build_chat_model
 from skillgraph.queries.reports import PathReport, RoleReport, TransferReport
 from skillgraph.questions.answer import phrase_answer
 from skillgraph.questions.flow import ask_question, build_flow
-from skillgraph.questions.intent import build_chat_model
 from skillgraph.questions.request import Clarification, Refusal, Report, run_request
 from skillgraph.questions.resolve import build_decision_client
+from skillgraph.tuning import CHAT_MODEL
 
 pytestmark = [pytest.mark.neo4j, pytest.mark.llm]
 
@@ -28,7 +29,7 @@ def settings(api_key: Callable[[str], str]) -> Settings:
 @pytest.fixture
 def run_question(sample_database: Driver, settings: Settings) -> Callable[[str], list[Report]]:
     flow = build_flow(
-        build_chat_model(settings),
+        build_chat_model(settings, CHAT_MODEL),
         build_decision_client(settings),
         fetch_entity_names(sample_database),
     )
@@ -89,7 +90,7 @@ def test_answer_to_a_template_question_passes_the_grounding_check(
     settings: Settings,
 ) -> None:
     answer = phrase_answer(
-        build_chat_model(settings),
+        build_chat_model(settings, CHAT_MODEL),
         question,
         run_question(question),
         fetch_catalogue_names(sample_database),
