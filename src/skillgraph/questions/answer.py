@@ -45,9 +45,10 @@ _REFUSALS = {
 
 
 class Answer(NamedTuple):
-    """The answer text, and whether it is the plain facts because the LLM's text failed."""
+    """The answer text, its facts, and whether the text is those facts because the LLM failed."""
 
     text: str
+    facts: str
     is_fallback: bool
 
 
@@ -70,10 +71,11 @@ def phrase_answer(
         "phrase_answer_input", {"question": question, "facts": facts, "names": legend}
     )
     reply = model.invoke([("system", render_prompt("phrase_answer", {})), ("user", answer_input)])
+    facts_with_names = _put_names(facts, names)
     if is_grounded(reply.text, names, catalogue_names):
-        return Answer(_put_names(reply.text, names), is_fallback=False)
+        return Answer(_put_names(reply.text, names), facts_with_names, is_fallback=False)
 
-    return Answer(_put_names(facts, names), is_fallback=True)
+    return Answer(facts_with_names, facts_with_names, is_fallback=True)
 
 
 def is_grounded(text: str, names: Mapping[str, str], catalogue_names: frozenset[str]) -> bool:

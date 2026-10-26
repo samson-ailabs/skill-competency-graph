@@ -1,4 +1,4 @@
-.PHONY: help install up down audit ingest fmt lint typecheck test test-neo4j test-llm check
+.PHONY: help install up down audit ingest fmt lint typecheck test test-neo4j test-llm eval check
 
 help: ## List targets
 	@grep -E '^[a-z0-9-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-12s %s\n", $$1, $$2}'
@@ -38,5 +38,9 @@ test-neo4j: ## Integration tests against the running Neo4j (clears it; run make 
 
 test-llm: ## Tests that call the configured model APIs (needs keys, costs money)
 	uv run pytest -m llm
+
+SPLIT ?= dev
+eval: ## Score the labelled questions of SPLIT (dev or test); needs Neo4j and keys, costs money
+	uv run python -m skillgraph.evaluation.run $(SPLIT)
 
 check: lint typecheck test ## Everything a commit must pass

@@ -1,6 +1,6 @@
-# Labelled questions
+# Evaluation
 
-`questions.jsonl` holds the questions that measure the natural-language layer. Each line is one question with the answer that a correct parser gives. We wrote the labels before any prompt existed. Never change a label to fit the parser; change a label only when the label itself is wrong.
+`questions.jsonl` holds the questions that measure the natural-language layer. Each line is one question with the answer that a correct parser gives. We wrote the labels before any prompt existed. Never change a label to fit the parser; change a label only when the label itself is wrong. `make eval SPLIT=dev` scores the questions; [Results](#results) explains the scores.
 
 ## Fields
 
@@ -43,3 +43,13 @@ No `dev` question repeats a `test` question with only a small change. Some quest
 ## Coverage
 
 Each kind that queries the graph has questions with plain, alias and typo wording. Clarification has the most questions, because it has the most cases: an unknown, ambiguous or missing role, skill or economy, and the same economy twice. Transferability covers each direction between the three economies at least once, except Care to Green, which comes only with a "between" question.
+
+## Results
+
+`make eval` prints a report and writes each question's result to `results/`. A larger judge model checks each answer that the LLM phrased for names that the facts do not hold. The scores assume `TYPESAFE_API_KEY`; without it, more names lead to a clarification. The `test` split ran once. The [README](../README.md#evaluation) gives the scores.
+
+- **The splits are small.** One question moves the `test` score by about 3 points, so the score shows the level, not a fine difference.
+- **The wrong outcomes come from name resolution, not from parsing.** In each one, the system asks the learner instead of giving a wrong answer.
+- **No answer fell back to the facts.** The judge flagged one name outside the facts, and it was not a graph entity.
+- **Each question costs about $0.0005** in model calls, without the decision model and the judge. The median time to an outcome is under 2 seconds.
+- **The score covers the first turn only.** It does not score a reply to a clarification, or an answer that leaves out a fact.

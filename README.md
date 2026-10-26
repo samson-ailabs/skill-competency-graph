@@ -38,7 +38,7 @@ flowchart TB
     ask -.->|reply adds details| parse
 ```
 
-The limit is the number of clarifications for one question; after it, the system stops asking and says that it did not understand.
+The limit caps the number of clarifications for one question; after it, the system stops asking and says that it did not understand.
 
 - **The graph follows the Skills Framework, not the sample.** Each source loads into one domain model ([ADR-0001](docs/adr/0001-separate-source-format-from-domain-model.md), [ADR-0002](docs/adr/0002-base-domain-model-on-skills-framework.md)). The domain model maps to a Neo4j property graph ([ADR-0003](docs/adr/0003-map-the-domain-to-a-neo4j-property-graph.md)).
 - **The LLM parses; code decides.** The LLM turns a question into a typed intent with the names as the learner wrote them ([ADR-0010](docs/adr/0010-parse-questions-into-typed-intents-for-fixed-queries.md)). It never writes a query.
@@ -51,7 +51,22 @@ The code has one package per layer in `src/skillgraph/`. `sources` reads a sourc
 
 ## Data
 
-The system loads the provided sample in `data/`. The [dataset card](docs/dataset-card.md) describes the structure, the mapping to the domain model and the data quality findings. It also lists the differences from `data/README.md` and from the full Skills Framework, and the assumptions of the system. `make audit` prints the data quality findings.
+The system loads the provided sample in `data/`. The [dataset card](docs/dataset-card.md) describes the data, its quality, its differences from `data/README.md` and from the full Skills Framework, and the assumptions of the system. `make audit` prints the data quality findings.
+
+## Evaluation
+
+Labelled questions in two splits measure the natural-language layer: `dev` for prompt work and `test` for the final score. A question is correct when the system gives the expected outcome.
+
+```bash
+make eval SPLIT=dev    # or SPLIT=test; needs Neo4j and the API keys of .env; costs money
+```
+
+| Split | Questions | Correct |
+|---|---|---|
+| dev | 66 | 65 (98.5%) |
+| test | 32 | 31 (96.9%) |
+
+[eval/README.md](eval/README.md) gives the labelling rules, an analysis of the results and their limits.
 
 ## Development
 

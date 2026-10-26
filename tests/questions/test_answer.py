@@ -40,6 +40,7 @@ def test_grounded_reply_gets_the_graph_names() -> None:
     assert (
         answer.text == "**Data Scientist** needs **Python Programming** and **Machine Learning**."
     )
+    assert answer.facts.startswith("**Data Scientist** requires these skills:")
     assert not answer.is_fallback
 
 
@@ -56,6 +57,7 @@ def test_reply_that_names_another_entity_falls_back_to_the_facts(reply: str) -> 
     answer = phrase_answer(model_writing(reply), "any question", [REPORT], CATALOGUE_NAMES)
 
     assert answer.is_fallback
+    assert answer.facts == answer.text
     assert answer.text.splitlines() == [
         "**Data Scientist** requires these skills:",
         "- **Python Programming**",

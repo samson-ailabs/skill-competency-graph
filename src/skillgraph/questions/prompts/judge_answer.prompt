@@ -1,0 +1,16 @@
+---
+name: judge_answer
+version: "1"
+description: For the evaluation only. Asks a judge model which names in an answer the facts do not hold.
+input:
+  schema:
+    facts: string
+    answer: string
+---
+An answer to a learner must name only the roles, skills, courses, tracks and other entities that its facts name. Read the facts and the answer below. List every name of a role, skill, course, track, provider or other entity in the answer that the facts do not hold. Treat a small change of form, such as a plural, as the same name. List nothing else, and return an empty list when every name is in the facts.
+
+Facts:
+{{facts}}
+
+Answer:
+{{answer}}
