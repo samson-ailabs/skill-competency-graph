@@ -1,0 +1,14 @@
+---
+name: choose_candidate
+version: "1"
+description: Asks the decision model which offered candidate the learner's reply to a clarification picks.
+input:
+  schema:
+    kind: string
+    mention: string
+    options: string
+    no_match: string
+---
+The learner was asked which {{kind}} they meant by "{{mention}}", with these numbered options:
+{{options}}
+Which option does the learner's reply pick? Choose '{{no_match}}' if the reply picks none of them, or more than one.

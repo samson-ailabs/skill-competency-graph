@@ -1,0 +1,67 @@
+from collections.abc import Callable
+from uuid import uuid4
+
+import pytest
+from neo4j import Driver
+from pydantic import SecretStr
+
+from skillgraph.config import Settings
+from skillgraph.database.fetch import fetch_entity_names
+from skillgraph.queries.reports import PathReport, RoleReport, TransferReport
+from skillgraph.questions.flow import ask_question, build_flow
+from skillgraph.questions.intent import build_parse_model
+from skillgraph.questions.request import Clarification, Refusal, Report, run_request
+from skillgraph.questions.resolve import build_decision_client
+
+pytestmark = [pytest.mark.neo4j, pytest.mark.llm]
+
+
+@pytest.fixture
+def answer(sample_database: Driver, api_key: Callable[[str], str]) -> Callable[[str], list[Report]]:
+    settings = Settings(
+        anthropic_api_key=SecretStr(api_key("ANTHROPIC_API_KEY")),
+        typesafe_api_key=SecretStr(api_key("TYPESAFE_API_KEY")),
+    )
+    flow = build_flow(
+        build_parse_model(settings),
+        build_decision_client(settings),
+        fetch_entity_names(sample_database),
+    )
+
+    def ask(question: str) -> list[Report]:
+        outcome = ask_question(flow, str(uuid4()), question)
+        if isinstance(outcome, Clarification | Refusal):
+            pytest.fail(f"expected a request, got {outcome}")
+
+        return run_request(sample_database, outcome)
+
+    return ask
+
+
+def test_role_question_lists_the_skills_of_the_role(answer: Callable[[str], list[Report]]) -> None:
+    [report] = answer("What skills do I need to become a Data Scientist?")
+
+    assert isinstance(report, RoleReport)
+    assert "Machine Learning" in {
+        report.names[requirement.skill_id] for requirement in report.requirements
+    }
+
+
+def test_path_question_skips_the_skills_the_learner_has(
+    answer: Callable[[str], list[Report]],
+) -> None:
+    [report] = answer("I know Python and SQL. What's the fastest path to AI Engineer?")
+
+    assert isinstance(report, PathReport)
+    step_names = [report.names[step.skill_id] for step in report.path.steps]
+    assert "Machine Learning" in step_names
+    assert "Python Programming" not in step_names
+
+
+def test_transferability_question_ranks_the_skills_of_the_source_economy(
+    answer: Callable[[str], list[Report]],
+) -> None:
+    [report] = answer("Which Green skills are most transferable to Digital?")
+
+    assert isinstance(report, TransferReport)
+    assert report.names[report.analysis.transfers[0].skill_id] == "ESG Reporting"

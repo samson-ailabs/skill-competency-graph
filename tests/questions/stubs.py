@@ -1,5 +1,7 @@
+import json
 from typing import Any
 
+import httpx
 from langchain_core.language_models.fake_chat_models import GenericFakeChatModel
 from langchain_core.runnables import Runnable, RunnableLambda
 from pydantic import BaseModel
@@ -23,3 +25,19 @@ class StubModel(GenericFakeChatModel):
 
 def build_stub_model(*replies: dict[str, Any]) -> StubModel:
     return StubModel(messages=iter([]), replies=list(replies), calls=[])
+
+
+def build_stub_client(
+    probabilities_by_name: dict[str, dict[str, float]], requests: list[dict[str, Any]]
+) -> httpx.Client:
+    """Returns a decision model client that gives the same probabilities to every request."""
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        requests.append(json.loads(request.content))
+        answers = {
+            name: {"type": "choice", "probabilities": probabilities}
+            for name, probabilities in probabilities_by_name.items()
+        }
+        return httpx.Response(200, json={"answers": answers})
+
+    return httpx.Client(base_url="https://jev.test", transport=httpx.MockTransport(answer))

@@ -86,7 +86,6 @@ def resolve_mentions(
             resolutions[mention] = Resolution(mention, exact_ids[0], ())
             continue
 
-        # A name whose words lie inside several titles, such as "engineer", is ambiguous.
         containing_ids = _find_containing_ids(mention.text, names)
         if len(containing_ids) > 1:
             resolutions[mention] = Resolution(mention, None, tuple(containing_ids))
@@ -94,7 +93,7 @@ def resolve_mentions(
 
         open_mentions.append(mention)
 
-    answers = _ask_decision_model_if_available(client, question, open_mentions, names_by_kind)
+    answers = _ask_about_mentions(question, open_mentions, names_by_kind, client)
     for mention, probabilities in zip(open_mentions, answers, strict=True):
         if probabilities is None:
             resolutions[mention] = Resolution(mention, None, ())
@@ -122,6 +121,38 @@ def decide_resolution(mention: Mention, probabilities: Mapping[str, float]) -> R
     return Resolution(mention, None, candidate_ids)
 
 
+def choose_candidate(
+    mention: Mention,
+    candidate_names: Mapping[str, str],
+    reply: str,
+    client: httpx.Client | None,
+) -> str | None:
+    """Returns the ID of the offered candidate that the learner's reply picks, or None."""
+    # A reply can name a candidate to reject it ("not FinTech, the other one"), so only a
+    # reply whose words all lie in one name picks it.
+    reply_ids = _find_containing_ids(reply, candidate_names)
+    if len(reply_ids) == 1:
+        return reply_ids[0]
+
+    if client is None:
+        return None
+
+    options = "\n".join(
+        f"{number}. {name}" for number, name in enumerate(candidate_names.values(), start=1)
+    )
+    instructions = render_prompt(
+        "choose_candidate",
+        {"kind": mention.kind, "mention": mention.text, "options": options, "no_match": NO_MATCH},
+    )
+    choice_question = _build_choice_question(instructions, mention.kind, candidate_names)
+
+    answers = _ask_or_none(reply, {"reply": choice_question}, client)
+    if answers is None:
+        return None
+
+    return decide_resolution(mention, answers[0]).entity_id
+
+
 def _find_exact_ids(text: str, names: Mapping[str, str]) -> list[str]:
     words = _words(text)
     if not words:
@@ -142,24 +173,21 @@ def _words(name: str) -> list[str]:
     return re.findall(r"[a-z0-9]+", name.lower())
 
 
-def _ask_decision_model_if_available(
-    client: httpx.Client | None,
+def _ask_about_mentions(
     question: str,
     mentions: Sequence[Mention],
     names_by_kind: Mapping[EntityKind, Mapping[str, str]],
+    client: httpx.Client | None,
 ) -> Sequence[Mapping[str, float] | None]:
     if not mentions or client is None:
         return [None] * len(mentions)
 
     choice_questions = _build_choice_questions(mentions, names_by_kind)
-
-    # A failed or invalid answer makes the system ask the learner, not fail. A pydantic
-    # ValidationError and a JSON decode error are both ValueErrors.
-    try:
-        return _ask_decision_model(client, question, choice_questions)
-    except (httpx.HTTPError, ValueError) as error:
-        _LOGGER.warning("decision model gave no valid answer, asking the learner: %s", error)
+    answers = _ask_or_none(question, choice_questions, client)
+    if answers is None:
         return [None] * len(mentions)
+
+    return answers
 
 
 def _build_choice_questions(
@@ -174,24 +202,42 @@ def _build_choice_questions(
                 "the catalogue needs a coarse gate (ADR-0009)"
             )
 
-        no_match_option = render_prompt("no_match_option", {"kind": mention.kind})
         instructions = render_prompt(
             "resolve_mention", {"kind": mention.kind, "mention": mention.text, "no_match": NO_MATCH}
         )
-        choice_questions[f"mention_{index}"] = _ChoiceQuestion(
-            instructions=instructions, criteria={**names, NO_MATCH: no_match_option}
+        choice_questions[f"mention_{index}"] = _build_choice_question(
+            instructions, mention.kind, names
         )
+
     return choice_questions
 
 
+def _build_choice_question(
+    instructions: str, kind: EntityKind, names: Mapping[str, str]
+) -> _ChoiceQuestion:
+    no_match_option = render_prompt("no_match_option", {"kind": kind})
+    return _ChoiceQuestion(instructions=instructions, criteria={**names, NO_MATCH: no_match_option})
+
+
+def _ask_or_none(
+    text: str, choice_questions: Mapping[str, _ChoiceQuestion], client: httpx.Client
+) -> list[dict[str, float]] | None:
+    # A failure counts as no answer; pydantic and JSON errors are both ValueErrors.
+    try:
+        return _ask_decision_model(text, choice_questions, client)
+    except (httpx.HTTPError, ValueError) as error:
+        _LOGGER.warning("decision model gave no valid answer: %s", error)
+        return None
+
+
 def _ask_decision_model(
-    client: httpx.Client, question: str, choice_questions: Mapping[str, _ChoiceQuestion]
+    text: str, choice_questions: Mapping[str, _ChoiceQuestion], client: httpx.Client
 ) -> list[dict[str, float]]:
     response = client.post(
         "/systemone",
         json={
             "model": DECISION_MODEL,
-            "state": question,
+            "state": text,
             "questions": {
                 name: choice_question.model_dump()
                 for name, choice_question in choice_questions.items()

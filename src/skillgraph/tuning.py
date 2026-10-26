@@ -22,10 +22,13 @@ GAP_FACTOR_WEIGHTS: Mapping[GapFactor, float] = {
 # Chosen on the dev questions for accuracy, latency and cost (ADR-0010).
 PARSE_MODEL = "anthropic:claude-haiku-5-5"
 
+# After this many clarifications for one question, the system stops asking (ADR-0011).
+MAX_CLARIFICATIONS = 2
+
 # The threshold below was tuned on this version; a new version needs it tuned again (ADR-0009).
 DECISION_MODEL = "jev-1.14.0"
 
-# A choice is a match from this probability, tuned on the dev questions only (ADR-0009).
+# A choice is a match from this probability, tuned on the dev questions, not on replies (ADR-0009).
 MATCH_PROBABILITY = 0.8
 
 # A clarification offers only the candidates at least this probable.

@@ -5,7 +5,6 @@ import pytest
 from neo4j import Driver
 
 from skillgraph.database.fetch import fetch_prerequisites, fetch_role_requirements
-from skillgraph.database.ingest import write_graph
 from skillgraph.domain import LearnerProfile
 from skillgraph.queries.reports import (
     analyse_gaps,
@@ -23,12 +22,6 @@ HEALTH_DATA_ANALYST = "ROL-13"
 SUSTAINABILITY_CONSULTANT = "ROL-16"
 AI_ENGINEER = "ROL-02"
 MACHINE_LEARNING = "SKL-04"
-
-
-@pytest.fixture
-def sample_database(empty_database: Driver, dataset_path: Path) -> Driver:
-    write_graph(empty_database, build_graph(load_file(dataset_path)))
-    return empty_database
 
 
 @pytest.fixture

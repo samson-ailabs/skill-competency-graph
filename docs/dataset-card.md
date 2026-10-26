@@ -157,4 +157,4 @@ The sample's transferability is a label for each skill, not a value for a pair o
 - Treat prerequisites, difficulty, economy, transferability, seniority and course links as sample-only. A query that uses them must still work when a source does not give them.
 - When a learning path needs a skill that no course teaches, report it instead of dropping the skill.
 - Base transferability between economies on graph evidence, and say so when the graph has none, such as from Digital to Green ([ADR-0008](adr/0008-rank-transferable-skills-by-target-role-share.md)).
-- Treat a learner who names a current role, and no skills, as having every skill that the role requires. Learner profiles hold no levels, so the profile cannot say how well the learner knows each skill.
+- In a learning path or a gap analysis, treat a learner who names a current role as having every skill that the role requires. Add the skills that the learner names. Learner profiles hold no levels, so the profile cannot say how well the learner knows each skill.

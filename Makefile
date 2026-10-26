@@ -34,7 +34,7 @@ test: ## Unit tests (no Neo4j, no API key)
 	uv run pytest -m "not neo4j and not llm"
 
 test-neo4j: ## Integration tests against the running Neo4j (clears it; run make ingest after)
-	uv run pytest -m neo4j
+	uv run pytest -m "neo4j and not llm"
 
 test-llm: ## Tests that call the configured model APIs (needs keys, costs money)
 	uv run pytest -m llm

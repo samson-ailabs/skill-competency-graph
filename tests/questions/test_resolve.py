@@ -1,10 +1,10 @@
-import json
 from collections.abc import Callable
 from typing import Any
 
 import httpx
 import pytest
 from pydantic import SecretStr
+from stubs import build_stub_client
 
 from skillgraph.config import Settings
 from skillgraph.domain import EntityKind
@@ -13,6 +13,7 @@ from skillgraph.questions.resolve import (
     Mention,
     Resolution,
     build_decision_client,
+    choose_candidate,
     decide_resolution,
     resolve_mentions,
 )
@@ -24,20 +25,8 @@ NAMES: dict[EntityKind, dict[str, str]] = {
 QUESTION = "I know k8s and pyhton. How do I become a full stack developer?"
 K8S = Mention("skill", "k8s")
 PYTHON_TYPO = Mention("skill", "pyhton")
-
-
-def client_answering(
-    probabilities_by_name: dict[str, dict[str, float]], requests: list[dict[str, Any]]
-) -> httpx.Client:
-    def answer(request: httpx.Request) -> httpx.Response:
-        requests.append(json.loads(request.content))
-        answers = {
-            name: {"type": "choice", "probabilities": probabilities}
-            for name, probabilities in probabilities_by_name.items()
-        }
-        return httpx.Response(200, json={"answers": answers})
-
-    return httpx.Client(base_url="https://jev.test", transport=httpx.MockTransport(answer))
+CANDIDATES = {"R2": "FinTech Data Analyst", "R3": "Health Data Analyst"}
+DATA_ANALYST = Mention("role", "data analyst")
 
 
 def test_title_that_differs_only_in_case_and_punctuation_matches_without_the_model() -> None:
@@ -76,7 +65,7 @@ def test_name_that_titles_cannot_settle_resolves_to_nothing_without_the_model(
 
 def test_names_without_exact_title_go_to_the_model_in_one_request() -> None:
     requests: list[dict[str, Any]] = []
-    client = client_answering(
+    client = build_stub_client(
         {
             "mention_0": {"K2": 0.97, "K1": 0.01, NO_MATCH: 0.02},
             "mention_1": {"K1": 0.95, "K2": 0.01, NO_MATCH: 0.04},
@@ -98,7 +87,7 @@ def test_names_without_exact_title_go_to_the_model_in_one_request() -> None:
 
 def test_model_chooses_among_every_entity_of_the_kind_and_no_match() -> None:
     requests: list[dict[str, Any]] = []
-    client = client_answering({"mention_0": {NO_MATCH: 1.0}}, requests)
+    client = build_stub_client({"mention_0": {NO_MATCH: 1.0}}, requests)
 
     resolve_mentions(QUESTION, [K8S], NAMES, client)
 
@@ -144,7 +133,7 @@ def test_catalogue_too_large_for_one_choice_question_fails() -> None:
     }
 
     with pytest.raises(ValueError, match="coarse gate"):
-        resolve_mentions(QUESTION, [K8S], names, client_answering({}, requests))
+        resolve_mentions(QUESTION, [K8S], names, build_stub_client({}, requests))
     assert requests == []
 
 
@@ -167,6 +156,39 @@ def test_code_decides_from_the_probabilities(
     probabilities: dict[str, float], entity_id: str | None, candidate_ids: tuple[str, ...]
 ) -> None:
     assert decide_resolution(K8S, probabilities) == Resolution(K8S, entity_id, candidate_ids)
+
+
+@pytest.mark.parametrize("reply", ["Health Data Analyst", "health"])
+def test_reply_inside_one_candidate_name_picks_it_without_the_model(reply: str) -> None:
+    requests: list[dict[str, Any]] = []
+
+    entity_id = choose_candidate(DATA_ANALYST, CANDIDATES, reply, build_stub_client({}, requests))
+
+    assert entity_id == "R3"
+    assert requests == []
+
+
+def test_reply_that_names_a_candidate_to_reject_it_does_not_pick_it() -> None:
+    reply = "not FinTech Data Analyst, the other one"
+
+    assert choose_candidate(DATA_ANALYST, CANDIDATES, reply, None) is None
+
+
+def test_model_picks_the_candidate_that_the_reply_points_to() -> None:
+    requests: list[dict[str, Any]] = []
+    client = build_stub_client({"reply": {"R3": 0.95, "R2": 0.03, NO_MATCH: 0.02}}, requests)
+
+    assert choose_candidate(DATA_ANALYST, CANDIDATES, "the second one", client) == "R3"
+    assert "2. Health Data Analyst" in requests[0]["questions"]["reply"]["instructions"]
+
+
+@pytest.mark.parametrize("probabilities", [{NO_MATCH: 0.9, "R3": 0.1}, {"R2": 0.5, "R3": 0.5}])
+def test_reply_that_the_model_cannot_tie_to_one_candidate_picks_none(
+    probabilities: dict[str, float],
+) -> None:
+    client = build_stub_client({"reply": probabilities}, [])
+
+    assert choose_candidate(DATA_ANALYST, CANDIDATES, "hmm", client) is None
 
 
 def test_no_key_gives_no_decision_client() -> None:
