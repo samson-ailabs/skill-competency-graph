@@ -52,6 +52,14 @@ class Skill(_Record):
     transferability: Transferability | None = None
     is_sdfe_priority: bool | None = None
 
+    @property
+    def difficulty_rank(self) -> int:
+        """The rank of the difficulty from the easiest; a skill without one ranks last."""
+        if self.difficulty is None:
+            return len(DIFFICULTY_ORDER)
+
+        return DIFFICULTY_ORDER.index(self.difficulty)
+
 
 class Role(_Record):
     """A job role in a sector, and in one of its tracks when the source says which."""
@@ -104,6 +112,13 @@ class CourseSkill(_Record):
 
     course_id: str
     skill_id: str
+
+
+class RoleDemand(NamedTuple):
+    """The roles of the graph that require each skill, and how many roles the graph has."""
+
+    role_ids_by_skill: dict[str, frozenset[str]]
+    total_roles: int
 
 
 class CourseOffer(NamedTuple):

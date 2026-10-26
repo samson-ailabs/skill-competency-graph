@@ -1,10 +1,11 @@
 import pytest
 from neo4j import Driver
 
-from skillgraph.domain import Course, Prerequisite, RoleRequirement, Skill, SkillGraph
+from skillgraph.domain import Course, Prerequisite, RoleDemand, RoleRequirement, Skill, SkillGraph
 from skillgraph.fetch import (
     fetch_courses,
     fetch_prerequisites,
+    fetch_role_demand,
     fetch_role_requirements,
     fetch_skills,
 )
@@ -86,6 +87,17 @@ def test_fetches_skills_with_their_attributes(database: Driver) -> None:
     assert skills == [
         Skill(id="K1", name="Data Analytics", economy="Digital", difficulty="Foundation")
     ]
+
+
+def test_fetches_the_roles_that_require_each_skill(database: Driver) -> None:
+    assert fetch_role_demand(database, ["K1", "K2", "K3"]) == RoleDemand(
+        {"K1": frozenset({"R2"}), "K2": frozenset({"R1"}), "K3": frozenset()}, total_roles=3
+    )
+
+
+def test_role_demand_of_an_unknown_skill_fails(database: Driver) -> None:
+    with pytest.raises(LookupError, match="K9"):
+        fetch_role_demand(database, ["K1", "K9"])
 
 
 def test_unknown_skill_fails(database: Driver) -> None:

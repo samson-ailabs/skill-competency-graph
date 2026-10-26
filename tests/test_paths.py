@@ -1,15 +1,9 @@
 from graphlib import CycleError
 
 import pytest
+from builders import prerequisite, require
 
-from skillgraph.domain import (
-    Difficulty,
-    Prerequisite,
-    PrerequisiteStrength,
-    ProficiencyLevel,
-    RoleRequirement,
-    Skill,
-)
+from skillgraph.domain import Difficulty, ProficiencyLevel, RoleRequirement, Skill
 from skillgraph.paths import PathStep, find_learning_path
 
 SKILLS = [
@@ -19,14 +13,6 @@ SKILLS = [
     Skill(id="K4", name="Deep Learning", difficulty="Advanced"),
     Skill(id="K5", name="Generative AI", difficulty="Advanced"),
 ]
-
-
-def require(*skill_ids: str) -> list[RoleRequirement]:
-    return [RoleRequirement(role_id="R1", skill_id=skill_id) for skill_id in skill_ids]
-
-
-def prerequisite(before: str, after: str, strength: PrerequisiteStrength = "hard") -> Prerequisite:
-    return Prerequisite(prerequisite_id=before, skill_id=after, strength=strength)
 
 
 def test_path_holds_only_the_skills_the_learner_lacks() -> None:

@@ -7,9 +7,7 @@ import numpy as np
 from scipy.optimize import Bounds, LinearConstraint, milp
 
 from skillgraph.domain import DIFFICULTY_ORDER, Course, CourseOffer, Skill
-
-# For each solver run; at the limit, the solver returns its best plan so far.
-COURSE_PLAN_TIME_LIMIT_SECONDS = 10.0
+from skillgraph.tuning import COURSE_PLAN_TIME_LIMIT_SECONDS
 
 
 class PlanCourse(NamedTuple):

@@ -2,7 +2,14 @@
 
 from neo4j import Driver
 
-from skillgraph.domain import Course, CourseOffer, Prerequisite, RoleRequirement, Skill
+from skillgraph.domain import (
+    Course,
+    CourseOffer,
+    Prerequisite,
+    RoleDemand,
+    RoleRequirement,
+    Skill,
+)
 
 
 def fetch_role_requirements(driver: Driver, role_id: str) -> list[RoleRequirement]:
@@ -28,6 +35,31 @@ def fetch_role_requirements(driver: Driver, role_id: str) -> list[RoleRequiremen
         for record in records
         if record["requirement"] is not None
     ]
+
+
+def fetch_role_demand(driver: Driver, skill_ids: list[str]) -> RoleDemand:
+    """Returns the roles that require each skill, and how many roles the graph has.
+
+    Raises:
+        LookupError: The graph lacks some of the skill IDs.
+    """
+    records, _, _ = driver.execute_query(
+        """
+        MATCH (skill:Skill)
+        WHERE skill.id IN $skill_ids
+        OPTIONAL MATCH (skill)-[:REQUIRED_BY]->(role:Role)
+        RETURN skill.id AS skill_id, collect(role.id) AS role_ids
+        """,
+        skill_ids=skill_ids,
+    )
+    total_records, _, _ = driver.execute_query("MATCH (role:Role) RETURN count(role) AS total")
+
+    role_ids_by_skill = {record["skill_id"]: frozenset(record["role_ids"]) for record in records}
+    unknown_ids = sorted(set(skill_ids) - role_ids_by_skill.keys())
+    if unknown_ids:
+        raise LookupError(f"unknown skill IDs: {unknown_ids}")
+
+    return RoleDemand(role_ids_by_skill, total_records[0]["total"])
 
 
 def fetch_skills(driver: Driver, skill_ids: list[str]) -> list[Skill]:

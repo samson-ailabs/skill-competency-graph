@@ -6,7 +6,6 @@ from typing import NamedTuple
 
 from skillgraph.domain import (
     CORE_SKILL_LEVEL_ORDER,
-    DIFFICULTY_ORDER,
     Prerequisite,
     ProficiencyLevel,
     RoleRequirement,
@@ -122,13 +121,8 @@ def _order_skills(
 def _build_sort_key(
     skill: Skill, level: ProficiencyLevel | None
 ) -> tuple[int, tuple[int, int], str, str]:
-    # A skill without a difficulty comes after the skills with one.
-    difficulty_rank = len(DIFFICULTY_ORDER)
-    if skill.difficulty is not None:
-        difficulty_rank = DIFFICULTY_ORDER.index(skill.difficulty)
-
     # Names can repeat, so the ID settles the last ties.
-    return (difficulty_rank, _get_level_rank(level), skill.name, skill.id)
+    return (skill.difficulty_rank, _get_level_rank(level), skill.name, skill.id)
 
 
 def _get_level_rank(level: ProficiencyLevel | None) -> tuple[int, int]:
