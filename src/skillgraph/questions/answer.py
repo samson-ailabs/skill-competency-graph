@@ -77,13 +77,17 @@ def phrase_answer(
 
 
 def is_grounded(text: str, names: Mapping[str, str], catalogue_names: frozenset[str]) -> bool:
-    """Returns whether each marker in the text is a known fact and no other name is written out."""
+    """Returns whether each marker is a fact, each fact ID has a marker and no other name shows."""
     for entity_id in _MARKER.findall(text):
         if entity_id not in names:
             return False
 
-    fact_names = {name.lower() for name in names.values()}
     prose = _MARKER.sub(" ", text)
+    for entity_id in names:
+        if re.search(rf"(?<!\w){re.escape(entity_id)}(?!\w)", prose):
+            return False
+
+    fact_names = {name.lower() for name in names.values()}
     for name in _compile_name_pattern(catalogue_names).findall(prose):
         if name.lower() not in fact_names:
             return False

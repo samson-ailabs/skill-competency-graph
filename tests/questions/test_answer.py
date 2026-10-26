@@ -67,6 +67,10 @@ def test_name_of_a_fact_written_out_is_grounded() -> None:
     assert is_grounded("You need Machine Learning.", NAMES, CATALOGUE_NAMES)
 
 
+def test_id_written_without_its_marker_is_not_grounded() -> None:
+    assert not is_grounded("R1 needs [[K1]].", NAMES, CATALOGUE_NAMES)
+
+
 def test_name_inside_a_longer_word_is_not_a_name() -> None:
     assert is_grounded("[[K1]] helps with Deep Learnings.", NAMES, CATALOGUE_NAMES)
 
