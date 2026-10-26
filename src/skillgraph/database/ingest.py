@@ -1,16 +1,11 @@
 """Writes a skill graph into Neo4j, following the schema of ADR-0003."""
 
-import sys
-from pathlib import Path
 from typing import Any, NamedTuple
 
 from neo4j import Driver, ManagedTransaction
 from pydantic import BaseModel
 
-from skillgraph.config import Settings
-from skillgraph.database.connection import connect
 from skillgraph.domain import SkillGraph
-from skillgraph.sources.skillsfuture_json import build_graph, load_file
 
 Row = dict[str, Any]
 
@@ -112,18 +107,6 @@ def fetch_counts(driver: Driver) -> dict[str, int]:
     return {record["name"]: record["count"] for record in node_records + relationship_records}
 
 
-def main() -> None:
-    """Writes the dataset file named on the command line into Neo4j and prints the counts."""
-    graph = build_graph(load_file(Path(sys.argv[1])))
-
-    with connect(Settings()) as driver:
-        write_graph(driver, graph)
-        counts = fetch_counts(driver)
-
-    for name, count in sorted(counts.items()):
-        print(f"{name}: {count}")  # noqa: T201 -- the counts are the command's output
-
-
 def _write_batches(
     tx: ManagedTransaction,
     node_batches: list[NodeBatch],
@@ -194,7 +177,3 @@ def _properties(record: BaseModel, references: set[str] | None = None) -> Row:
 
 def _link(start_id: str, end_id: str, properties: Row | None = None) -> Row:
     return {"start": start_id, "end": end_id, "properties": properties or {}}
-
-
-if __name__ == "__main__":
-    main()

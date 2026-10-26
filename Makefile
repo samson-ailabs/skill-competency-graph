@@ -14,10 +14,10 @@ down: ## Stop Neo4j (the data volume is kept)
 	docker compose down
 
 audit: ## Print the data audit of the provided dataset
-	uv run python -m skillgraph.audit data/skillsfuture_dataset.json
+	uv run skillgraph audit
 
 ingest: ## Write the provided dataset into the running Neo4j (safe to run again)
-	uv run python -m skillgraph.database.ingest data/skillsfuture_dataset.json
+	uv run skillgraph ingest
 
 fmt: ## Autofix lint issues, then format
 	uv run ruff check --fix .

@@ -82,12 +82,12 @@ def resolve_mentions(
     for mention in mentions:
         names = names_by_kind[mention.kind]
 
-        exact_ids = _find_exact_ids(mention.text, names)
+        exact_ids = find_exact_ids(mention.text, names)
         if len(exact_ids) == 1:
             resolutions[mention] = Resolution(mention, exact_ids[0], ())
             continue
 
-        containing_ids = _find_containing_ids(mention.text, names)
+        containing_ids = find_containing_ids(mention.text, names)
         if len(containing_ids) > 1:
             resolutions[mention] = Resolution(mention, None, tuple(containing_ids))
             continue
@@ -131,7 +131,7 @@ def choose_candidate(
     """Returns the ID of the offered candidate that the learner's reply picks, or None."""
     # A reply can name a candidate only to reject it, so only a reply whose words all lie in
     # one name picks it.
-    reply_ids = _find_containing_ids(reply, candidate_names)
+    reply_ids = find_containing_ids(reply, candidate_names)
     if len(reply_ids) == 1:
         return reply_ids[0]
 
@@ -154,7 +154,8 @@ def choose_candidate(
     return decide_resolution(mention, answers[0]).entity_id
 
 
-def _find_exact_ids(text: str, names: Mapping[str, str]) -> list[str]:
+def find_exact_ids(text: str, names: Mapping[str, str]) -> list[str]:
+    """Returns the IDs whose name has the same words as the text, ignoring case and punctuation."""
     words = _words(text)
     if not words:
         return []
@@ -162,7 +163,8 @@ def _find_exact_ids(text: str, names: Mapping[str, str]) -> list[str]:
     return sorted(entity_id for entity_id, name in names.items() if _words(name) == words)
 
 
-def _find_containing_ids(text: str, names: Mapping[str, str]) -> list[str]:
+def find_containing_ids(text: str, names: Mapping[str, str]) -> list[str]:
+    """Returns the IDs whose name contains every word of the text."""
     words = set(_words(text))
     if not words:
         return []

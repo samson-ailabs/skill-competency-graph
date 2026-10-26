@@ -4,7 +4,7 @@ from skillgraph.queries.gaps import FactorScore, Gap, GapAnalysis
 from skillgraph.queries.paths import LearningPath, PathStep
 from skillgraph.queries.reports import CourseReport, GapReport, PathReport, TransferReport
 from skillgraph.queries.transfer import TransferAnalysis
-from skillgraph.questions.facts import build_facts
+from skillgraph.questions.facts import build_fact_text, build_facts
 
 COURSE = Course(id="C1", name="ML Basics", provider="NUS", duration_hours=40, is_sfc_funded=True)
 PATH = LearningPath(
@@ -102,4 +102,15 @@ def test_transfer_without_evidence_marks_the_labels_as_not_specific() -> None:
     assert facts == [
         "No Digital skill has evidence in the Green economy in the graph.",
         "By their general transferability label only, not specific to Green: [[K1]] (High)",
+    ]
+
+
+def test_fact_text_shows_each_name_as_the_renderer_writes_it() -> None:
+    report = CourseReport("K1", [COURSE], {"K1": "Machine Learning", "C1": "ML Basics"})
+
+    text = build_fact_text([report], lambda name: f"<{name}>")
+
+    assert text.splitlines() == [
+        "Courses that teach <Machine Learning>, the best first:",
+        "1. <ML Basics> (NUS, 40 hours, SFC-funded)",
     ]

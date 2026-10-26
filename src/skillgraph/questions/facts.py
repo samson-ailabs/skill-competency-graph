@@ -1,6 +1,7 @@
 """Writes query reports as fact lines that name each entity by an ID marker (ADR-0012)."""
 
-from collections.abc import Sequence
+import re
+from collections.abc import Callable, Mapping, Sequence
 
 from skillgraph.domain import Course, ProficiencyLevel
 from skillgraph.queries.gaps import Gap
@@ -23,9 +24,37 @@ _FACTOR_REASONS: dict[GapFactor, str] = {
 }
 
 
+MARKER = re.compile(r"\[\[([^\[\]]+)\]\]")
+
+
 def mark(entity_id: str) -> str:
     """Returns the marker that stands for the entity in a fact or an answer."""
     return f"[[{entity_id}]]"
+
+
+def render_markdown_bold(name: str) -> str:
+    """Returns the name in Markdown bold."""
+    return f"**{name}**"
+
+
+def build_fact_text(reports: Sequence[Report], render_name: Callable[[str], str]) -> str:
+    """Returns the fact lines of the reports, with each entity's rendered name."""
+    facts = "\n".join(build_facts(reports))
+    return put_names(facts, get_names(reports), render_name)
+
+
+def put_names(text: str, names: Mapping[str, str], render_name: Callable[[str], str]) -> str:
+    """Returns the text with each marker replaced by the entity's rendered name."""
+    return MARKER.sub(lambda marker: render_name(names[marker[1]]), text)
+
+
+def get_names(reports: Sequence[Report]) -> dict[str, str]:
+    """Returns the name of every entity that the reports hold, by ID."""
+    names: dict[str, str] = {}
+    for report in reports:
+        names |= report.names
+
+    return names
 
 
 def build_facts(reports: Sequence[Report]) -> list[str]:

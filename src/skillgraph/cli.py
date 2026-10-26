@@ -1,0 +1,334 @@
+"""The command line: load and audit the data, run the queries, and answer questions."""
+
+import json
+from collections.abc import Generator, Mapping, Sequence
+from contextlib import contextmanager
+from pathlib import Path
+from typing import Annotated, Any, NamedTuple, NoReturn
+from uuid import uuid4
+
+import typer
+from langgraph.graph.state import CompiledStateGraph
+from neo4j import Driver
+from neo4j.exceptions import AuthError, ServiceUnavailable
+from pydantic_core import to_jsonable_python
+
+from skillgraph.audit import build_audit_report, render_report
+from skillgraph.config import Settings
+from skillgraph.database.connection import connect
+from skillgraph.database.fetch import fetch_catalogue_names, fetch_entity_names
+from skillgraph.database.ingest import fetch_counts, write_graph
+from skillgraph.domain import Economy, EntityKind
+from skillgraph.llm import build_chat_model
+from skillgraph.questions.answer import phrase_answer, phrase_clarification, phrase_refusal
+from skillgraph.questions.facts import build_fact_text, render_markdown_bold
+from skillgraph.questions.flow import ask_question, build_flow
+from skillgraph.questions.request import (
+    Clarification,
+    GapAnalysisRequest,
+    LearningPathRequest,
+    Refusal,
+    Report,
+    Request,
+    TransferabilityRequest,
+    run_request,
+)
+from skillgraph.questions.resolve import (
+    build_decision_client,
+    find_containing_ids,
+    find_exact_ids,
+)
+from skillgraph.sources.skillsfuture_json import build_graph, build_learner_profiles, load_file
+from skillgraph.tuning import CHAT_MODEL
+
+app = typer.Typer(help=__doc__, no_args_is_help=True, add_completion=False)
+
+_DATASET_PATH = Path("data/skillsfuture_dataset.json")
+
+_DatasetArgument = Annotated[
+    Path, typer.Argument(exists=True, dir_okay=False, help="The SkillsFuture JSON file.")
+]
+_JsonOption = Annotated[bool, typer.Option("--json", help="Print JSON instead of text.")]
+_RoleOption = Annotated[str | None, typer.Option(help="The target role, by ID or name.")]
+_SkillOption = Annotated[
+    list[str] | None, typer.Option("--skill", help="A skill the learner has; repeat for more.")
+]
+_CurrentRoleOption = Annotated[
+    str | None, typer.Option(help="The learner's current role; it counts as all its skills.")
+]
+_ProfileOption = Annotated[
+    str | None, typer.Option(help="A learner profile of the dataset, such as LP-01.")
+]
+_DatasetOption = Annotated[
+    Path | None,
+    typer.Option(
+        exists=True,
+        dir_okay=False,
+        help=f"The file that holds the profiles, for --profile.  [default: {_DATASET_PATH}]",
+    ),
+]
+
+
+class _LearnerOptions(NamedTuple):
+    role: str | None
+    skills: list[str]
+    current_role: str | None
+    profile: str | None
+    dataset: Path | None
+
+
+class _Learner(NamedTuple):
+    skill_ids: tuple[str, ...]
+    current_role_id: str | None
+    role_id: str
+
+
+@app.command()
+def ingest(dataset: _DatasetArgument = _DATASET_PATH, *, as_json: _JsonOption = False) -> None:
+    """Write the dataset into Neo4j, replacing what is there, and print the counts."""
+    graph = build_graph(load_file(dataset))
+
+    with _open_database() as driver:
+        write_graph(driver, graph)
+        counts = dict(sorted(fetch_counts(driver).items()))
+
+    if as_json:
+        _print_json(counts)
+        return
+
+    typer.echo("\n".join(f"- {name}: {count}" for name, count in counts.items()))
+
+
+@app.command()
+def audit(dataset: _DatasetArgument = _DATASET_PATH, *, as_json: _JsonOption = False) -> None:
+    """Print the data quality findings of the dataset."""
+    report = build_audit_report(build_graph(load_file(dataset)))
+
+    if as_json:
+        _print_json(report)
+        return
+
+    typer.echo(render_report(report))
+
+
+@app.command()
+def path(  # noqa: PLR0913 -- each parameter is one command-line option
+    role: _RoleOption = None,
+    skills: _SkillOption = None,
+    current_role: _CurrentRoleOption = None,
+    profile: _ProfileOption = None,
+    dataset: _DatasetOption = None,
+    *,
+    as_json: _JsonOption = False,
+) -> None:
+    """Print the learning path to a role, in order, with a course plan."""
+    options = _LearnerOptions(role, skills or [], current_role, profile, dataset)
+    reports = _run_learner_query(LearningPathRequest, options)
+    _print_reports(reports, as_json=as_json)
+
+
+@app.command()
+def gaps(  # noqa: PLR0913 -- each parameter is one command-line option
+    role: _RoleOption = None,
+    skills: _SkillOption = None,
+    current_role: _CurrentRoleOption = None,
+    profile: _ProfileOption = None,
+    dataset: _DatasetOption = None,
+    *,
+    as_json: _JsonOption = False,
+) -> None:
+    """Print the skill gaps for a role, the most important first, with courses for each."""
+    options = _LearnerOptions(role, skills or [], current_role, profile, dataset)
+    reports = _run_learner_query(GapAnalysisRequest, options)
+    _print_reports(reports, as_json=as_json)
+
+
+@app.command()
+def transfer(source: Economy, target: Economy, *, as_json: _JsonOption = False) -> None:
+    """Print the skills of one economy that transfer best to another, with evidence."""
+    if source == target:
+        raise typer.BadParameter("the two economies must differ", param_hint="'TARGET'")
+
+    with _open_database() as driver:
+        reports = run_request(driver, TransferabilityRequest(directions=((source, target),)))
+
+    _print_reports(reports, as_json=as_json)
+
+
+@app.command()
+def ask(question: str, *, as_json: _JsonOption = False) -> None:
+    """Answer a question in plain English, and ask back when a detail is missing or unclear."""
+    settings = Settings()
+    try:
+        chat_model = build_chat_model(settings, CHAT_MODEL)
+    except ValueError as error:
+        _fail(str(error))
+
+    with _open_database(settings) as driver:
+        names_by_kind = fetch_entity_names(driver)
+        flow = build_flow(chat_model, build_decision_client(settings), names_by_kind)
+        outcome = _converse(flow, question, names_by_kind)
+
+        if isinstance(outcome, Refusal):
+            _print_refusal(outcome, as_json=as_json)
+            return
+
+        reports = run_request(driver, outcome)
+        catalogue_names = fetch_catalogue_names(driver)
+        render_name = render_markdown_bold if as_json else _render_terminal_bold
+        answer = phrase_answer(chat_model, question, reports, catalogue_names, render_name)
+
+    if as_json:
+        _print_json(
+            {
+                "outcome": outcome,
+                "answer": answer.text,
+                "is_fallback": answer.is_fallback,
+                "reports": reports,
+            }
+        )
+        return
+
+    typer.echo(answer.text)
+
+
+def _converse(
+    flow: CompiledStateGraph[Any, Any, Any, Any],
+    question: str,
+    names_by_kind: Mapping[EntityKind, Mapping[str, str]],
+) -> Request | Refusal:
+    conversation_id = str(uuid4())
+    outcome = ask_question(flow, conversation_id, question)
+    while isinstance(outcome, Clarification):
+        follow_up = phrase_clarification(outcome, names_by_kind)
+        # The follow-up goes to stderr, so that stdout holds only the answer.
+        reply = typer.prompt(follow_up, prompt_suffix=" ", err=True)
+        outcome = ask_question(flow, conversation_id, reply)
+
+    return outcome
+
+
+def _run_learner_query(
+    request_type: type[LearningPathRequest | GapAnalysisRequest], options: _LearnerOptions
+) -> list[Report]:
+    with _open_database() as driver:
+        learner = _find_learner(driver, options)
+        request = request_type(
+            skill_ids=learner.skill_ids,
+            current_role_id=learner.current_role_id,
+            role_id=learner.role_id,
+        )
+        return run_request(driver, request)
+
+
+def _find_learner(driver: Driver, options: _LearnerOptions) -> _Learner:
+    if options.profile is not None:
+        if options.role is not None or options.skills or options.current_role is not None:
+            raise typer.BadParameter("give either a profile or the learner's details, not both")
+
+        return _load_profile(options.profile, options.dataset or _DATASET_PATH)
+
+    if options.dataset is not None:
+        raise typer.BadParameter("the dataset only serves a profile", param_hint="'--dataset'")
+
+    if options.role is None:
+        raise typer.BadParameter("give the target role, or a profile", param_hint="'--role'")
+
+    names_by_kind = fetch_entity_names(driver)
+    skill_ids = {_find_id(skill, "skill", names_by_kind) for skill in options.skills}
+    current_role_id = None
+    if options.current_role is not None:
+        current_role_id = _find_id(options.current_role, "role", names_by_kind)
+
+    role_id = _find_id(options.role, "role", names_by_kind)
+    return _Learner(tuple(sorted(skill_ids)), current_role_id, role_id)
+
+
+def _load_profile(profile_id: str, dataset: Path) -> _Learner:
+    file = load_file(dataset)
+    profiles = {profile.id: profile for profile in build_learner_profiles(file, build_graph(file))}
+    if profile_id not in profiles:
+        profile_ids = ", ".join(sorted(profiles))
+        raise typer.BadParameter(f"no profile {profile_id}; the dataset has {profile_ids}")
+
+    profile = profiles[profile_id]
+    return _Learner(tuple(sorted(profile.skill_ids)), None, profile.target_role_id)
+
+
+def _find_id(
+    text: str, kind: EntityKind, names_by_kind: Mapping[EntityKind, Mapping[str, str]]
+) -> str:
+    # Code matches the names without the decision model, so that the same options give the
+    # same result.
+    names = names_by_kind[kind]
+    if text in names:
+        return text
+
+    exact_ids = find_exact_ids(text, names)
+    if len(exact_ids) == 1:
+        return exact_ids[0]
+
+    candidate_ids = exact_ids or find_containing_ids(text, names)
+    message = f'no {kind} is called "{text}"'
+    if candidate_ids:
+        candidates = "; ".join(names[candidate_id] for candidate_id in candidate_ids)
+        message = f"{message}; did you mean: {candidates}?"
+
+    raise typer.BadParameter(message)
+
+
+@contextmanager
+def _open_database(settings: Settings | None = None) -> Generator[Driver]:
+    settings = settings or Settings()
+    try:
+        driver = connect(settings)
+    except (ServiceUnavailable, AuthError) as error:
+        _fail(f"cannot reach Neo4j at {settings.neo4j_uri}; run `make up` first ({error})")
+
+    with driver:
+        yield driver
+
+
+def _print_reports(reports: Sequence[Report], *, as_json: bool) -> None:
+    if as_json:
+        _print_json(reports)
+        return
+
+    typer.echo(build_fact_text(reports, _render_terminal_bold))
+
+
+def _print_refusal(refusal: Refusal, *, as_json: bool) -> None:
+    text = phrase_refusal(refusal)
+    if as_json:
+        _print_json({"outcome": refusal, "answer": text})
+        return
+
+    typer.echo(text)
+
+
+def _render_terminal_bold(name: str) -> str:
+    # The style shows only on a terminal; output into a pipe or a file keeps plain names.
+    return typer.style(name, bold=True)
+
+
+def _print_json(value: object) -> None:
+    typer.echo(json.dumps(_to_plain(value), indent=2, ensure_ascii=False))
+
+
+def _to_plain(value: object) -> object:
+    # pydantic writes a named tuple as a list, which loses the field names.
+    if isinstance(value, tuple) and hasattr(value, "_asdict"):
+        return {key: _to_plain(item) for key, item in value._asdict().items()}
+
+    if isinstance(value, Mapping):
+        return {key: _to_plain(item) for key, item in value.items()}
+
+    if isinstance(value, list | tuple):
+        return [_to_plain(item) for item in value]
+
+    return to_jsonable_python(value)
+
+
+def _fail(message: str) -> NoReturn:
+    typer.echo(f"Error: {message}", err=True)
+    raise typer.Exit(1)

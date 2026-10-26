@@ -21,6 +21,19 @@ Neo4j stores the password from `.env` on its first start. To change the password
 
 The natural-language layer needs `ANTHROPIC_API_KEY` in `.env`. `TYPESAFE_API_KEY` is optional: without it, the system asks the learner about every name that is not an exact title.
 
+## Usage
+
+| Command | What it prints |
+|---|---|
+| `uv run skillgraph ingest` | the counts after it writes the dataset into Neo4j |
+| `uv run skillgraph audit` | the data quality findings |
+| `uv run skillgraph path --profile LP-01` | the learning path to a role, with a course plan |
+| `uv run skillgraph gaps --role "Sustainability Consultant" --current-role "Health Data Analyst"` | the ranked skill gaps, with courses |
+| `uv run skillgraph transfer Digital Care` | the skills that transfer between two economies, with evidence |
+| `uv run skillgraph ask "What skills does a Data Scientist need?"` | an answer to a question in plain English |
+
+`path`, `gaps` and `transfer` call no LLM, so the same options give the same result. Every command prints JSON with `--json`. [docs/cli.md](docs/cli.md) shows every command with its output, and the three kinds of question that `ask` answers.
+
 ## Architecture
 
 ```mermaid

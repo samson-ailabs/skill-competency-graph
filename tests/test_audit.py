@@ -4,6 +4,8 @@ from typing import Any
 import pytest
 
 from skillgraph.audit import (
+    AbsentCount,
+    build_audit_report,
     count_absent_attributes,
     count_records,
     count_requirement_economies,
@@ -68,9 +70,9 @@ def test_counts_every_record_type() -> None:
 def test_counts_absent_optional_attributes() -> None:
     absences = count_absent_attributes(make_graph())
 
-    assert absences["skills.economy"] == (0, 3)
-    assert absences["skills.difficulty"] == (3, 3)
-    assert absences["roles.track_id"] == (1, 1)
+    assert absences["skills.economy"] == AbsentCount(absent=0, total=3)
+    assert absences["skills.difficulty"] == AbsentCount(absent=3, total=3)
+    assert absences["roles.track_id"] == AbsentCount(absent=1, total=1)
     assert "skills.name" not in absences
 
 
@@ -113,7 +115,7 @@ def test_finds_a_prerequisite_harder_than_its_skill() -> None:
 
     inversions = find_difficulty_inversions(graph)
 
-    assert [(before.id, after.id) for before, after in inversions] == [("K1", "K2")]
+    assert [(pair.prerequisite.id, pair.skill.id) for pair in inversions] == [("K1", "K2")]
 
 
 def test_finds_prerequisites_that_a_role_does_not_list() -> None:
@@ -127,9 +129,9 @@ def test_finds_prerequisites_that_a_role_does_not_list() -> None:
 
     findings = find_prerequisites_outside_role(graph)
 
-    assert [(role.id, [skill.id for skill in skills]) for role, skills in findings] == [
-        ("R2", ["K1", "K2"])
-    ]
+    [finding] = findings
+    assert finding.role.id == "R2"
+    assert [skill.id for skill in finding.skills] == ["K1", "K2"]
 
 
 def test_does_not_report_a_soft_prerequisite_outside_the_role() -> None:
@@ -165,27 +167,30 @@ def test_finds_a_prerequisite_cycle() -> None:
 
 
 def test_counts_requirements_by_economy() -> None:
-    pairs = count_requirement_economies(make_graph())
+    links = count_requirement_economies(make_graph())
 
-    assert pairs == {("Digital", "Care"): 1, ("Care", "Care"): 1}
+    assert [(link.skill_economy, link.role_economy, link.count) for link in links] == [
+        ("Care", "Care", 1),
+        ("Digital", "Care", 1),
+    ]
 
 
 def test_finds_roles_that_require_a_skill_of_another_economy() -> None:
     requirements = find_cross_economy_requirements(make_graph())
 
-    assert [(skill.id, role.id) for skill, role in requirements] == [("K1", "R2")]
+    assert [(link.skill.id, link.role.id) for link in requirements] == [("K1", "R2")]
 
 
 def test_finds_tracks_that_contain_a_skill_of_another_economy() -> None:
     track_skills = find_cross_economy_track_skills(make_graph())
 
-    assert [(track.id, skill.id) for track, skill in track_skills] == [("T2", "K1")]
+    assert [(link.track.id, link.skill.id) for link in track_skills] == [("T2", "K1")]
 
 
 def test_finds_prerequisites_across_economies() -> None:
     prerequisites = find_cross_economy_prerequisites(make_graph())
 
-    assert [(before.id, after.id) for before, after in prerequisites] == [("K1", "K2")]
+    assert [(pair.prerequisite.id, pair.skill.id) for pair in prerequisites] == [("K1", "K2")]
 
 
 def test_ignores_economies_that_a_source_does_not_give() -> None:
@@ -193,7 +198,7 @@ def test_ignores_economies_that_a_source_does_not_give() -> None:
         skills=[{"id": "K1", "name": "A"}, {"id": "K2", "name": "B"}, {"id": "K3", "name": "C"}]
     )
 
-    assert count_requirement_economies(graph) == {}
+    assert count_requirement_economies(graph) == []
     assert find_cross_economy_requirements(graph) == []
     assert find_cross_economy_track_skills(graph) == []
     assert find_cross_economy_prerequisites(graph) == []
@@ -206,7 +211,7 @@ def test_finds_soft_prerequisites() -> None:
 
 
 def test_report_names_the_gaps() -> None:
-    report = render_report(make_graph())
+    report = render_report(build_audit_report(make_graph()))
 
     assert "Skills that no role requires (1): Blockchain" in report
     assert "Health Data Analyst (Care) requires Data Analytics (Digital)" in report
