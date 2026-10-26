@@ -9,8 +9,10 @@ dependencies = [
     "langchain-anthropic>=1.7",
     "langchain-openai>=1.7",
     "neo4j>=6.4",
+    "numpy>=2.5",
     "pydantic>=2.14",
     "pydantic-settings>=2.16",
+    "scipy>=1.18",
 ]
 
 [dependency-groups]
@@ -20,6 +22,7 @@ dev = [
     "pytest>=9.1",
     "python-dotenv>=1.2",
     "ruff>=0.17",
+    "scipy-stubs>=1.18",
 ]
 
 [build-system]
