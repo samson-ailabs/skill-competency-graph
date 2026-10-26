@@ -1,8 +1,7 @@
 import pytest
 from neo4j import Driver
 
-from skillgraph.domain import Course, Prerequisite, RoleDemand, RoleRequirement, Skill, SkillGraph
-from skillgraph.fetch import (
+from skillgraph.database.fetch import (
     fetch_courses,
     fetch_economy_evidence,
     fetch_names,
@@ -11,7 +10,8 @@ from skillgraph.fetch import (
     fetch_role_requirements,
     fetch_skills,
 )
-from skillgraph.ingest import write_graph
+from skillgraph.database.ingest import write_graph
+from skillgraph.domain import Course, Prerequisite, RoleDemand, RoleRequirement, Skill, SkillGraph
 
 pytestmark = pytest.mark.neo4j
 

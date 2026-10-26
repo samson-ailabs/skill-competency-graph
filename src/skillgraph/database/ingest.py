@@ -8,7 +8,7 @@ from neo4j import Driver, ManagedTransaction
 from pydantic import BaseModel
 
 from skillgraph.config import Settings
-from skillgraph.db import connect
+from skillgraph.database.connection import connect
 from skillgraph.domain import SkillGraph
 from skillgraph.sources.skillsfuture_json import build_graph, load_file
 

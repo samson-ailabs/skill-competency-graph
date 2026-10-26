@@ -1,7 +1,7 @@
 import pytest
 
 from skillgraph.domain import EconomyEvidence, Skill, Transferability
-from skillgraph.transfer import TransferAnalysis, rank_transferable_skills
+from skillgraph.queries.transfer import TransferAnalysis, rank_transferable_skills
 
 
 def skill(skill_id: str, transferability: Transferability | None = None) -> Skill:

@@ -6,7 +6,7 @@ from collections.abc import Collection, Mapping, Sequence, Set
 from typing import NamedTuple
 
 from skillgraph.domain import Prerequisite, RoleDemand, RoleRequirement, Skill
-from skillgraph.tuning import GAP_FACTOR_WEIGHTS, GAP_SCORE_DECIMALS, GapFactor
+from skillgraph.queries.tuning import GAP_FACTOR_WEIGHTS, GAP_SCORE_DECIMALS, GapFactor
 
 
 class FactorScore(NamedTuple):

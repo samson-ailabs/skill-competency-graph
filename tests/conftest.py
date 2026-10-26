@@ -5,7 +5,7 @@ import pytest
 from neo4j import Driver
 
 from skillgraph.config import Settings
-from skillgraph.db import connect
+from skillgraph.database.connection import connect
 
 
 @pytest.fixture

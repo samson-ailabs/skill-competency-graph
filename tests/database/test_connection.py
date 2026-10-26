@@ -3,7 +3,7 @@ from neo4j.exceptions import ServiceUnavailable
 from pydantic import SecretStr
 
 from skillgraph.config import Settings
-from skillgraph.db import connect
+from skillgraph.database.connection import connect
 
 
 def test_unreachable_server_fails_on_connect() -> None:

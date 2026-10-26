@@ -5,9 +5,7 @@ from typing import NamedTuple
 
 from neo4j import Driver
 
-from skillgraph.courses import CoursePlan, find_course_plan, rank_courses_for_skill
-from skillgraph.domain import Course, Economy, RoleRequirement
-from skillgraph.fetch import (
+from skillgraph.database.fetch import (
     fetch_courses,
     fetch_economy_evidence,
     fetch_names,
@@ -16,9 +14,11 @@ from skillgraph.fetch import (
     fetch_role_requirements,
     fetch_skills,
 )
-from skillgraph.gaps import GapAnalysis, rank_gaps
-from skillgraph.paths import LearningPath, find_learning_path
-from skillgraph.transfer import TransferAnalysis, rank_transferable_skills
+from skillgraph.domain import Course, Economy, RoleRequirement
+from skillgraph.queries.courses import CoursePlan, find_course_plan, rank_courses_for_skill
+from skillgraph.queries.gaps import GapAnalysis, rank_gaps
+from skillgraph.queries.paths import LearningPath, find_learning_path
+from skillgraph.queries.transfer import TransferAnalysis, rank_transferable_skills
 
 
 class RoleReport(NamedTuple):

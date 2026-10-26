@@ -17,7 +17,7 @@ audit: ## Print the data audit of the provided dataset
 	uv run python -m skillgraph.audit data/skillsfuture_dataset.json
 
 ingest: ## Write the provided dataset into the running Neo4j (safe to run again)
-	uv run python -m skillgraph.ingest data/skillsfuture_dataset.json
+	uv run python -m skillgraph.database.ingest data/skillsfuture_dataset.json
 
 fmt: ## Autofix lint issues, then format
 	uv run ruff check --fix .

@@ -4,7 +4,7 @@ import pytest
 from builders import prerequisite, require
 
 from skillgraph.domain import Difficulty, ProficiencyLevel, RoleRequirement, Skill
-from skillgraph.paths import PathStep, find_learning_path
+from skillgraph.queries.paths import PathStep, find_learning_path
 
 SKILLS = [
     Skill(id="K1", name="Python", difficulty="Foundation"),

@@ -4,13 +4,13 @@ from typing import Any
 import pytest
 from neo4j import Driver
 
-from skillgraph.domain import SkillGraph
-from skillgraph.ingest import (
+from skillgraph.database.ingest import (
     build_node_batches,
     build_relationship_batches,
     fetch_counts,
     write_graph,
 )
+from skillgraph.domain import SkillGraph
 from skillgraph.sources.skillsfuture_json import build_graph, load_file
 
 

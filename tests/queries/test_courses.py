@@ -4,8 +4,13 @@ import numpy as np
 import pytest
 from scipy.optimize import OptimizeResult, milp
 
-from skillgraph.courses import CoursePlan, PlanCourse, find_course_plan, rank_courses_for_skill
 from skillgraph.domain import Course, CourseOffer, Difficulty, Skill
+from skillgraph.queries.courses import (
+    CoursePlan,
+    PlanCourse,
+    find_course_plan,
+    rank_courses_for_skill,
+)
 
 
 def skill(skill_id: str, difficulty: Difficulty | None = None) -> Skill:
@@ -158,7 +163,7 @@ def test_plan_from_a_stopped_solver_is_not_optimal(monkeypatch: pytest.MonkeyPat
         result.status = 1
         return result
 
-    monkeypatch.setattr("skillgraph.courses.milp", stop_at_time_limit)
+    monkeypatch.setattr("skillgraph.queries.courses.milp", stop_at_time_limit)
 
     plan = find_course_plan([skill("K1")], [offer("C1", 20, "K1")])
 
@@ -179,7 +184,7 @@ def test_second_run_without_a_plan_keeps_the_fewest_hours_plan(
         runs.append(result)
         return result
 
-    monkeypatch.setattr("skillgraph.courses.milp", find_nothing_on_the_second_run)
+    monkeypatch.setattr("skillgraph.queries.courses.milp", find_nothing_on_the_second_run)
 
     plan = find_course_plan([skill("K1")], [offer("C1", 20, "K1")])
 
@@ -197,7 +202,7 @@ def test_stopped_plan_leaves_out_a_course_that_covers_nothing(
         result.status = 1
         return result
 
-    monkeypatch.setattr("skillgraph.courses.milp", choose_every_course)
+    monkeypatch.setattr("skillgraph.queries.courses.milp", choose_every_course)
 
     plan = find_course_plan([skill("K1")], [offer("C1", 20, "K1"), offer("C9", 20, "K9")])
 
@@ -212,7 +217,7 @@ def test_solver_without_any_plan_fails(monkeypatch: pytest.MonkeyPatch) -> None:
         result.x = None
         return result
 
-    monkeypatch.setattr("skillgraph.courses.milp", find_nothing)
+    monkeypatch.setattr("skillgraph.queries.courses.milp", find_nothing)
 
     with pytest.raises(RuntimeError, match="no course plan"):
         find_course_plan([skill("K1")], [offer("C1", 20, "K1")])

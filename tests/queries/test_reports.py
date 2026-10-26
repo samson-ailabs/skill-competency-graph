@@ -4,10 +4,10 @@ from pathlib import Path
 import pytest
 from neo4j import Driver
 
+from skillgraph.database.fetch import fetch_prerequisites, fetch_role_requirements
+from skillgraph.database.ingest import write_graph
 from skillgraph.domain import LearnerProfile
-from skillgraph.fetch import fetch_prerequisites, fetch_role_requirements
-from skillgraph.ingest import write_graph
-from skillgraph.queries import (
+from skillgraph.queries.reports import (
     analyse_gaps,
     analyse_transfer,
     list_role_skills,

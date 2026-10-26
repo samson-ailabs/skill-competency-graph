@@ -4,7 +4,7 @@ import pytest
 from builders import ROLE_ID, prerequisite, require
 
 from skillgraph.domain import Difficulty, Prerequisite, RoleDemand, Skill
-from skillgraph.gaps import GapAnalysis, rank_gaps
+from skillgraph.queries.gaps import GapAnalysis, rank_gaps
 
 
 def skill(
