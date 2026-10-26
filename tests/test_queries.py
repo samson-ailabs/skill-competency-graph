@@ -9,6 +9,7 @@ from skillgraph.ingest import write_graph
 from skillgraph.queries import (
     analyse_gaps,
     analyse_transfer,
+    list_role_skills,
     plan_learning_path,
     suggest_courses,
 )
@@ -16,6 +17,7 @@ from skillgraph.sources.skillsfuture_json import build_graph, load_file
 
 pytestmark = pytest.mark.neo4j
 
+DATA_SCIENTIST = "ROL-01"
 HEALTH_DATA_ANALYST = "ROL-13"
 SUSTAINABILITY_CONSULTANT = "ROL-16"
 AI_ENGINEER = "ROL-02"
@@ -26,6 +28,20 @@ MACHINE_LEARNING = "SKL-04"
 def sample_database(empty_database: Driver, dataset_path: Path) -> Driver:
     write_graph(empty_database, build_graph(load_file(dataset_path)))
     return empty_database
+
+
+def test_role_report_names_every_required_skill(sample_database: Driver) -> None:
+    report = list_role_skills(sample_database, DATA_SCIENTIST)
+
+    assert report.names[DATA_SCIENTIST] == "Data Scientist"
+    assert sorted(report.names[requirement.skill_id] for requirement in report.requirements) == [
+        "Data Analytics",
+        "Data Visualisation",
+        "Machine Learning",
+        "Python Programming",
+        "SQL & Database Management",
+        "Statistical Analysis",
+    ]
 
 
 def test_gaps_from_a_role_profile_come_with_their_courses(sample_database: Driver) -> None:

@@ -6,7 +6,7 @@ from typing import NamedTuple
 from neo4j import Driver
 
 from skillgraph.courses import CoursePlan, find_course_plan, rank_courses_for_skill
-from skillgraph.domain import Course, Economy
+from skillgraph.domain import Course, Economy, RoleRequirement
 from skillgraph.fetch import (
     fetch_courses,
     fetch_economy_evidence,
@@ -19,6 +19,13 @@ from skillgraph.fetch import (
 from skillgraph.gaps import GapAnalysis, rank_gaps
 from skillgraph.paths import LearningPath, find_learning_path
 from skillgraph.transfer import TransferAnalysis, rank_transferable_skills
+
+
+class RoleReport(NamedTuple):
+    """The skills that a role requires."""
+
+    requirements: list[RoleRequirement]
+    names: dict[str, str]
 
 
 class PathReport(NamedTuple):
@@ -42,6 +49,18 @@ class TransferReport(NamedTuple):
 
     analysis: TransferAnalysis
     names: dict[str, str]
+
+
+def list_role_skills(driver: Driver, role_id: str) -> RoleReport:
+    """Returns the skills that the role requires.
+
+    Raises:
+        LookupError: The graph has no role with this ID.
+    """
+    requirements = fetch_role_requirements(driver, role_id)
+    report_ids = {role_id} | {requirement.skill_id for requirement in requirements}
+
+    return RoleReport(requirements, fetch_names(driver, report_ids))
 
 
 def plan_learning_path(
