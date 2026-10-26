@@ -65,7 +65,7 @@ Follow PEP 8 casing: `snake_case` functions and variables, `PascalCase` classes,
 - **Variables are nouns that say what they hold:** `gaps`, `role_requirements`.
 - **No participles.** Name a value by what it holds (`intent`, `course_skill_ids`), not by what happened to it (`parsed_query`, `taught_ids`, `found`).
 - **Avoid vague names** (`data`, `info`, `result`, `item`, `handle`, `manager`, `utils`), types in names (`skill_list`), and negated booleans (`is_not_valid`).
-- **No ad-hoc abbreviations.** Allowed: `id`, `url`, `llm`, `db`, `nl`.
+- **No ad-hoc abbreviations.** Allowed: `id`, `url`, `llm`.
 - **One word per concept**, as listed in the glossary. A field keeps one name in code, Cypher and docs.
 
 | Term | Meaning |
@@ -152,7 +152,7 @@ optional body: why, not what
 | `ci` | CI configuration |
 | `chore` | repo maintenance that fits nowhere else |
 
-- **Scope** is the module or area: `dataset`, `graph`, `queries`, `nl`, `cli`, `eval`, `docs`, `tooling`.
+- **Scope** is the package or area: `sources`, `database`, `queries`, `questions`, `cli`, `eval`, `docs`, `tooling`.
 - **Subject:** imperative mood ("add", not "added"), lowercase, no period. Aim for at most 50 characters; 72 is the hard limit.
 - **Body** only when the reason is not obvious. At most a few lines, wrapped at 72. Say why the change was made, not what changed; the diff shows that.
 - **No trailers.** No `Co-Authored-By`, no "Generated with …".
