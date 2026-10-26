@@ -5,7 +5,7 @@ Attributes that only some sources provide are optional (ADR-0002).
 
 from collections import Counter
 from collections.abc import Hashable, Iterable, Set
-from typing import Annotated, Literal, Self, get_args
+from typing import Annotated, Literal, NamedTuple, Self, get_args
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
@@ -107,6 +107,13 @@ class CourseSkill(_Record):
 
     course_id: str
     skill_id: str
+
+
+class CourseOffer(NamedTuple):
+    """A course with every skill that it teaches."""
+
+    course: Course
+    skill_ids: frozenset[str]
 
 
 class LearnerProfile(_Record):

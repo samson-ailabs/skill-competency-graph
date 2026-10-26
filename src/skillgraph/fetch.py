@@ -2,7 +2,7 @@
 
 from neo4j import Driver
 
-from skillgraph.domain import Course, Prerequisite, RoleRequirement, Skill
+from skillgraph.domain import Course, CourseOffer, Prerequisite, RoleRequirement, Skill
 
 
 def fetch_role_requirements(driver: Driver, role_id: str) -> list[RoleRequirement]:
@@ -69,7 +69,7 @@ def fetch_prerequisites(driver: Driver, skill_ids: list[str]) -> list[Prerequisi
     return [Prerequisite.model_validate(record["prerequisite"]) for record in records]
 
 
-def fetch_courses(driver: Driver, skill_ids: list[str]) -> list[tuple[Course, frozenset[str]]]:
+def fetch_courses(driver: Driver, skill_ids: list[str]) -> list[CourseOffer]:
     """Returns each course that teaches one of the skills, with every skill that it teaches."""
     records, _, _ = driver.execute_query(
         """
@@ -82,6 +82,6 @@ def fetch_courses(driver: Driver, skill_ids: list[str]) -> list[tuple[Course, fr
         skill_ids=skill_ids,
     )
     return [
-        (Course.model_validate(record["course"]), frozenset(record["skill_ids"]))
+        CourseOffer(Course.model_validate(record["course"]), frozenset(record["skill_ids"]))
         for record in records
     ]
