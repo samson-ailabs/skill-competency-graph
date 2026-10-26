@@ -30,7 +30,7 @@ These steps apply to every change, whatever asked for it.
 1. Before you change a component, read its related ADRs and code. If the change belongs to a task in the task list, read the task's "done when" criteria too.
 2. If the plan or an ADR turns out wrong, propose the change. Never deviate quietly.
 3. Keep the change inside the requested scope, with tests. Write an ADR for each new decision that meets the rule in CONTRIBUTING.md, and update the README section that the change affects.
-4. Report the change. If it completes a task, mark the task completed.
+4. Run `/review-changes` and fix its findings before you report, so the user reviews only what the review passed. Then report the change. If it completes a task, mark the task completed.
 5. Leave the changes uncommitted. They enter git history only through `/commit`, which runs `make check` and an independent review first.
 
 Hooks support this: each edit of a Python file is formatted, and while uncommitted Python or dependency changes exist, a turn cannot end with `make check` failing. Run `/review-changes` for a review at any time.

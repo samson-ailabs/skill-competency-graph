@@ -36,7 +36,7 @@ Generated code tends to grow. Every line has to earn its place.
 Code is read far more often than it is written. Write it the way a careful colleague would.
 
 - **One job per module and per function.** When a function grows past about 40 lines or mixes steps, extract each step into a function whose name says what it does.
-- **Blank lines between steps.** Separate the logical steps inside a function, the way paragraphs separate ideas.
+- **Blank lines between steps.** Separate the logical steps inside a function, the way paragraphs separate ideas, and inside loop bodies too. A value and the guard that checks it stay together; a blank line follows each guard block.
 - **Plain statements over compact tricks.** Prefer a loop or a regular `if` to the walrus operator, `next()` on a generator, nested comprehensions, and conditional expressions that span lines. A short comprehension that does one thing is fine.
 - **Don't bend code to please a linter.** When a rule doesn't fit a case, turn it off for that line or file (`# noqa: RULE` or `per-file-ignores`) with a reason.
 
@@ -95,7 +95,8 @@ Good names and small functions explain *what*. Comments explain *why*.
 - Say a thing once. Don't repeat what another comment, docstring or document says.
 - Comments describe the code as it is, not how it got there. History belongs in commits.
 - Every module, public class and public function in `src/` has a docstring, as the Google guide asks. Ruff enforces this. Tests are exempt, because a test's name says what it checks.
-- One line is usually enough. Add `Args:`, `Returns:` or `Raises:` only when something about them is not obvious from the signature.
+- A docstring is one summary line, plus `Args:`, `Returns:` or `Raises:` only when something about them is not obvious from the signature. Fold any other sentence into the summary, or drop it.
+- Explain a constant with a `#` comment above it, not with a string below it.
 - A docstring describes the interface, not the internals. Functions start with a description (`"""Returns ..."""`); properties and attributes are noun phrases.
 
 ```python
@@ -189,6 +190,8 @@ Pin images, runtimes, hooks and model IDs to the latest stable release. Check th
 - Code, comments, docs and commit messages are in English.
 - **Decisions** are architecture decision records in `docs/adr/`, in the [MADR](https://adr.github.io/madr/) format. Write one when a decision is hard to reverse, or when a reviewer would ask "why this way?". Write it on the day the decision is made.
 - An ADR states the decision and its reasons in concepts. It names the outside tools it chooses, but not our own functions, files or commands, and it gives no measured numbers.
+- An ADR's options come from a survey of standard practice, with sources, not only from our own ideas.
+- Check every number and every claim about the data against the code or the data when you write it.
 - An accepted ADR is not rewritten. To change a decision, write a new ADR and set the old one's status to `superseded by ADR-NNNN`.
 - **The README** is for a reviewer who wants to run the system and see what it does. Update its section in the same change as the feature, so that the README always matches the code.
 - **The design document** in `docs/` summarises the ADRs for the assignment. It cites them and does not repeat their full reasoning.
