@@ -14,6 +14,7 @@ from skillgraph.questions.templates import render_prompt
 from skillgraph.tuning import (
     CANDIDATE_PROBABILITY,
     DECISION_MODEL,
+    DECISION_RETRIES,
     DECISION_TIMEOUT_SECONDS,
     MATCH_PROBABILITY,
     MAX_CANDIDATES,
@@ -233,21 +234,29 @@ def _ask_or_none(
 def _ask_decision_model(
     text: str, choice_questions: Mapping[str, _ChoiceQuestion], client: httpx.Client
 ) -> list[dict[str, float]]:
-    response = client.post(
-        "/systemone",
-        json={
-            "model": DECISION_MODEL,
-            "state": text,
-            "questions": {
-                name: choice_question.model_dump()
-                for name, choice_question in choice_questions.items()
-            },
+    request = {
+        "model": DECISION_MODEL,
+        "state": text,
+        "questions": {
+            name: choice_question.model_dump() for name, choice_question in choice_questions.items()
         },
-    )
+    }
+    response = _post_decision_request(request, client)
     response.raise_for_status()
     answers = _DecisionResponse.model_validate(response.json()).answers
 
     return _check_answers(choice_questions, answers)
+
+
+def _post_decision_request(request: Mapping[str, object], client: httpx.Client) -> httpx.Response:
+    # A dropped connection is often a stale pooled one, so a new attempt can succeed at once.
+    for _ in range(DECISION_RETRIES):
+        try:
+            return client.post("/systemone", json=request)
+        except (httpx.NetworkError, httpx.RemoteProtocolError) as error:
+            _LOGGER.warning("decision model connection dropped, trying again: %s", error)
+
+    return client.post("/systemone", json=request)
 
 
 def _check_answers(

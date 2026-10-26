@@ -45,3 +45,6 @@ MAX_CANDIDATES = 254
 
 # Generous, because a timeout only makes the system ask the learner instead.
 DECISION_TIMEOUT_SECONDS = 30.0
+
+# Extra attempts after a dropped connection; a timeout gets none, as it has already waited.
+DECISION_RETRIES = 2

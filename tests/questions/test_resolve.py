@@ -17,6 +17,7 @@ from skillgraph.questions.resolve import (
     decide_resolution,
     resolve_mentions,
 )
+from skillgraph.tuning import DECISION_RETRIES
 
 NAMES: dict[EntityKind, dict[str, str]] = {
     "role": {"R1": "Full-Stack Developer", "R2": "Data Analyst", "R3": "Data Analyst"},
@@ -115,6 +116,35 @@ def test_model_without_a_valid_answer_leaves_the_name_to_a_clarification(
     )
 
     assert resolve_mentions(QUESTION, [K8S], NAMES, client) == [Resolution(K8S, None, ())]
+
+
+def test_dropped_connection_is_tried_again() -> None:
+    requests: list[dict[str, Any]] = []
+    stub = build_stub_client({"mention_0": {"K2": 0.97, NO_MATCH: 0.03}}, requests)
+    drops = [httpx.RemoteProtocolError("Server disconnected")]
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        if drops:
+            raise drops.pop()
+
+        return stub.send(request)
+
+    client = httpx.Client(base_url="https://jev.test", transport=httpx.MockTransport(answer))
+
+    assert resolve_mentions(QUESTION, [K8S], NAMES, client) == [Resolution(K8S, "K2", ())]
+
+
+def test_connection_that_keeps_dropping_leaves_the_name_to_a_clarification() -> None:
+    requests: list[httpx.Request] = []
+
+    def drop(request: httpx.Request) -> httpx.Response:
+        requests.append(request)
+        raise httpx.RemoteProtocolError("Server disconnected")
+
+    client = httpx.Client(base_url="https://jev.test", transport=httpx.MockTransport(drop))
+
+    assert resolve_mentions(QUESTION, [K8S], NAMES, client) == [Resolution(K8S, None, ())]
+    assert len(requests) == DECISION_RETRIES + 1
 
 
 def test_name_without_letters_or_digits_matches_no_title() -> None:
