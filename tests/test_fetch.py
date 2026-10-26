@@ -5,6 +5,7 @@ from skillgraph.domain import Course, Prerequisite, RoleDemand, RoleRequirement,
 from skillgraph.fetch import (
     fetch_courses,
     fetch_economy_evidence,
+    fetch_names,
     fetch_prerequisites,
     fetch_role_demand,
     fetch_role_requirements,
@@ -123,6 +124,18 @@ def test_same_source_and_target_economy_fails(database: Driver) -> None:
 
 def test_economy_without_sectors_has_no_target_roles(database: Driver) -> None:
     assert fetch_economy_evidence(database, "Digital", "Green").target_role_count == 0
+
+
+def test_fetches_the_names_of_entities_of_every_label(database: Driver) -> None:
+    names = fetch_names(database, ["S1", "T2", "K0", "R1", "C1"])
+
+    assert names == {
+        "S1": "ICT",
+        "T2": "Health Informatics",
+        "K0": "Python",
+        "R1": "Data Scientist",
+        "C1": "ML with Python",
+    }
 
 
 def test_role_demand_of_an_unknown_skill_fails(database: Driver) -> None:

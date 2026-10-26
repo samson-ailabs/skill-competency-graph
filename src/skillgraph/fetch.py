@@ -1,5 +1,6 @@
 """Reads parts of the skill graph from Neo4j into domain records (ADR-0004)."""
 
+from collections.abc import Collection
 from typing import LiteralString
 
 from neo4j import Driver
@@ -64,6 +65,26 @@ def fetch_role_demand(driver: Driver, skill_ids: list[str]) -> RoleDemand:
         raise LookupError(f"unknown skill IDs: {unknown_ids}")
 
     return RoleDemand(role_ids_by_skill, total_records[0]["total"])
+
+
+def fetch_names(driver: Driver, ids: Collection[str]) -> dict[str, str]:
+    """Returns the name of each sector, track, skill, role or course with one of the IDs."""
+    # One branch per label, so that each lookup uses the label's index.
+    records, _, _ = driver.execute_query(
+        """
+        MATCH (node:Sector) WHERE node.id IN $ids RETURN node.id AS id, node.name AS name
+        UNION ALL
+        MATCH (node:Track) WHERE node.id IN $ids RETURN node.id AS id, node.name AS name
+        UNION ALL
+        MATCH (node:Skill) WHERE node.id IN $ids RETURN node.id AS id, node.name AS name
+        UNION ALL
+        MATCH (node:Role) WHERE node.id IN $ids RETURN node.id AS id, node.name AS name
+        UNION ALL
+        MATCH (node:Course) WHERE node.id IN $ids RETURN node.id AS id, node.name AS name
+        """,
+        ids=list(ids),
+    )
+    return {record["id"]: record["name"] for record in records}
 
 
 def fetch_skills(driver: Driver, skill_ids: list[str]) -> list[Skill]:
