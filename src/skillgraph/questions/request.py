@@ -6,8 +6,9 @@ from neo4j import Driver
 from pydantic import BaseModel, ConfigDict
 
 from skillgraph.database.fetch import fetch_role_requirements
-from skillgraph.domain import Course, Economy, EntityKind
+from skillgraph.domain import Economy, EntityKind
 from skillgraph.queries.reports import (
+    CourseReport,
     GapReport,
     PathReport,
     RoleReport,
@@ -102,7 +103,7 @@ class Refusal(_Outcome):
 
 Outcome = Request | Clarification | Refusal
 
-Report = RoleReport | PathReport | GapReport | TransferReport | list[Course]
+Report = RoleReport | PathReport | GapReport | CourseReport | TransferReport
 
 
 def run_request(driver: Driver, request: Request) -> list[Report]:

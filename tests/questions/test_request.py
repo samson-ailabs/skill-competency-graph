@@ -1,7 +1,13 @@
 import pytest
 from neo4j import Driver
 
-from skillgraph.queries.reports import GapReport, PathReport, RoleReport, TransferReport
+from skillgraph.queries.reports import (
+    CourseReport,
+    GapReport,
+    PathReport,
+    RoleReport,
+    TransferReport,
+)
 from skillgraph.questions.request import (
     CourseSuggestionRequest,
     GapAnalysisRequest,
@@ -65,10 +71,10 @@ def test_current_role_gives_its_skills_to_the_gap_analysis(sample_database: Driv
 def test_course_suggestion_request_lists_the_courses(sample_database: Driver) -> None:
     request = CourseSuggestionRequest(skill_id=MACHINE_LEARNING)
 
-    [courses] = run_request(sample_database, request)
+    [report] = run_request(sample_database, request)
 
-    assert isinstance(courses, list)
-    assert [course.name for course in courses] == ["Machine Learning Fundamentals"]
+    assert isinstance(report, CourseReport)
+    assert [course.name for course in report.courses] == ["Machine Learning Fundamentals"]
 
 
 def test_each_direction_gets_its_own_transfer_report(sample_database: Driver) -> None:

@@ -24,6 +24,7 @@ from skillgraph.queries.transfer import TransferAnalysis, rank_transferable_skil
 class RoleReport(NamedTuple):
     """The skills that a role requires."""
 
+    role_id: str
     requirements: list[RoleRequirement]
     names: dict[str, str]
 
@@ -31,6 +32,8 @@ class RoleReport(NamedTuple):
 class PathReport(NamedTuple):
     """A learning path toward a role, and the course plan for its skills."""
 
+    role_id: str
+    learner_skill_ids: tuple[str, ...]
     path: LearningPath
     course_plan: CoursePlan
     names: dict[str, str]
@@ -39,14 +42,26 @@ class PathReport(NamedTuple):
 class GapReport(NamedTuple):
     """The ranked gaps for a role, with the ranked courses for each gap."""
 
+    role_id: str
+    learner_skill_ids: tuple[str, ...]
     analysis: GapAnalysis
     courses_by_gap: dict[str, list[Course]]
+    names: dict[str, str]
+
+
+class CourseReport(NamedTuple):
+    """The courses that teach one skill, the best first."""
+
+    skill_id: str
+    courses: list[Course]
     names: dict[str, str]
 
 
 class TransferReport(NamedTuple):
     """The skills of one economy that transfer to another, with their evidence."""
 
+    source_economy: Economy
+    target_economy: Economy
     analysis: TransferAnalysis
     names: dict[str, str]
 
@@ -60,7 +75,9 @@ def list_role_skills(driver: Driver, role_id: str) -> RoleReport:
     requirements = fetch_role_requirements(driver, role_id)
     report_ids = {role_id} | {requirement.skill_id for requirement in requirements}
 
-    return RoleReport(requirements, fetch_names(driver, report_ids))
+    names = fetch_names(driver, report_ids)
+
+    return RoleReport(role_id, requirements, names)
 
 
 def plan_learning_path(
@@ -93,7 +110,9 @@ def plan_learning_path(
     report_ids = skill_ids | {role_id}
     report_ids |= {plan_course.course.id for plan_course in course_plan.courses}
 
-    return PathReport(path, course_plan, fetch_names(driver, report_ids))
+    names = fetch_names(driver, report_ids)
+
+    return PathReport(role_id, tuple(sorted(learner_skill_ids)), path, course_plan, names)
 
 
 def analyse_gaps(driver: Driver, learner_skill_ids: Collection[str], role_id: str) -> GapReport:
@@ -127,17 +146,23 @@ def analyse_gaps(driver: Driver, learner_skill_ids: Collection[str], role_id: st
     for courses in courses_by_gap.values():
         report_ids |= {course.id for course in courses}
 
-    return GapReport(analysis, courses_by_gap, fetch_names(driver, report_ids))
+    names = fetch_names(driver, report_ids)
+
+    return GapReport(role_id, tuple(sorted(learner_skill_ids)), analysis, courses_by_gap, names)
 
 
-def suggest_courses(driver: Driver, skill_id: str) -> list[Course]:
+def suggest_courses(driver: Driver, skill_id: str) -> CourseReport:
     """Returns the courses that teach the skill, the best first.
 
     Raises:
         LookupError: The graph has no skill with this ID.
     """
     skill = fetch_skills(driver, [skill_id])[0]
-    return rank_courses_for_skill(skill, fetch_courses(driver, [skill_id]))
+    offers = fetch_courses(driver, [skill_id])
+    courses = rank_courses_for_skill(skill, offers)
+    names = {skill.id: skill.name} | {course.id: course.name for course in courses}
+
+    return CourseReport(skill_id, courses, names)
 
 
 def analyse_transfer(
@@ -157,4 +182,6 @@ def analyse_transfer(
         report_ids |= {transfer.skill_id, *transfer.role_ids, *transfer.track_ids}
         report_ids |= set(transfer.target_skill_ids)
 
-    return TransferReport(analysis, fetch_names(driver, report_ids))
+    names = fetch_names(driver, report_ids)
+
+    return TransferReport(source_economy, target_economy, analysis, names)

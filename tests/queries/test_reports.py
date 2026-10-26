@@ -45,9 +45,10 @@ def test_gaps_from_a_role_profile_come_with_their_courses(sample_database: Drive
 
 
 def test_suggests_the_courses_for_a_skill(sample_database: Driver) -> None:
-    courses = suggest_courses(sample_database, MACHINE_LEARNING)
+    report = suggest_courses(sample_database, MACHINE_LEARNING)
 
-    assert [course.name for course in courses] == ["Machine Learning Fundamentals"]
+    assert report.names[report.skill_id] == "Machine Learning"
+    assert [course.name for course in report.courses] == ["Machine Learning Fundamentals"]
 
 
 @pytest.mark.parametrize(
