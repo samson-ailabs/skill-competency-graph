@@ -2,9 +2,8 @@ from collections.abc import Callable
 from typing import Any
 
 import pytest
-from langchain_core.language_models.fake_chat_models import GenericFakeChatModel
-from langchain_core.runnables import Runnable, RunnableLambda
 from pydantic import BaseModel, SecretStr, ValidationError
+from stubs import build_stub_model
 
 from skillgraph.config import Settings
 from skillgraph.questions.intent import (
@@ -21,31 +20,14 @@ from skillgraph.questions.intent import (
 )
 
 
-class ModelReplying(GenericFakeChatModel):
-    """A chat model whose structured output is a fixed reply."""
-
-    reply: dict[str, Any]
-    calls: list[Any]
-
-    def with_structured_output(  # type: ignore[override]
-        self, schema: type[BaseModel], **_: Any
-    ) -> Runnable[Any, BaseModel]:
-        def answer(messages: Any) -> BaseModel:
-            self.calls.append(messages)
-            return schema.model_validate({"intent": self.reply})
-
-        return RunnableLambda(answer)
-
-
-def model_replying(reply: dict[str, Any]) -> ModelReplying:
-    return ModelReplying(messages=iter([]), reply=reply, calls=[])
-
-
 @pytest.mark.parametrize(
     ("reply", "intent_type"),
     [
         ({"kind": "role_skills", "role": "Data Scientist"}, RoleSkillsIntent),
-        ({"kind": "learning_path", "skills": [], "role": "Data Engineer"}, LearningPathIntent),
+        (
+            {"kind": "learning_path", "skills": [], "current_role": None, "role": "Data Engineer"},
+            LearningPathIntent,
+        ),
         (
             {"kind": "gap_analysis", "skills": [], "current_role": "UX designer", "role": "PM"},
             GapAnalysisIntent,
@@ -67,11 +49,11 @@ def model_replying(reply: dict[str, Any]) -> ModelReplying:
 def test_reply_of_each_kind_becomes_its_intent(
     reply: dict[str, Any], intent_type: type[BaseModel]
 ) -> None:
-    assert isinstance(parse_question(model_replying(reply), "any question"), intent_type)
+    assert isinstance(parse_question(build_stub_model(reply), "any question"), intent_type)
 
 
 def test_question_goes_to_the_model_after_the_system_prompt() -> None:
-    model = model_replying({"kind": "out_of_scope"})
+    model = build_stub_model({"kind": "out_of_scope"})
 
     parse_question(model, "What's the weather?")
 
@@ -90,7 +72,7 @@ def test_economy_outside_the_three_fails() -> None:
     }
 
     with pytest.raises(ValidationError):
-        parse_question(model_replying(reply), "Which Blue skills transfer to Green?")
+        parse_question(build_stub_model(reply), "Which Blue skills transfer to Green?")
 
 
 def test_missing_key_fails_before_any_call() -> None:
@@ -112,7 +94,21 @@ def test_missing_key_fails_before_any_call() -> None:
         ),
         (
             "I know Python and SQL. What is the fastest path to becoming an AI Engineer?",
-            LearningPathIntent(kind="learning_path", skills=["Python", "SQL"], role="AI Engineer"),
+            LearningPathIntent(
+                kind="learning_path",
+                skills=["Python", "SQL"],
+                current_role=None,
+                role="AI Engineer",
+            ),
+        ),
+        (
+            "I'm a Data Engineer. What's the fastest path to Data Scientist?",
+            LearningPathIntent(
+                kind="learning_path",
+                skills=[],
+                current_role="Data Engineer",
+                role="Data Scientist",
+            ),
         ),
         (
             "Which skills are most transferable between the Digital and Green economies?",
@@ -139,7 +135,7 @@ def test_missing_key_fails_before_any_call() -> None:
         ),
     ],
 )
-def test_parses_the_sample_questions(
+def test_real_model_parses_each_kind_of_question(
     question: str, expected: Intent, api_key: Callable[[str], str]
 ) -> None:
     settings = Settings(

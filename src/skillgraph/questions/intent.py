@@ -25,25 +25,26 @@ class RoleSkillsIntent(_Intent):
     role: str = Field(description="The role, as the learner wrote it.")
 
 
-class LearningPathIntent(_Intent):
-    """An ordered path, or the fastest route, from the learner's skills to a target role."""
-
-    kind: Literal["learning_path"]
-    skills: list[str] = Field(
-        description="The skills the learner has, each as written; empty if none."
-    )
-    role: str = Field(description="The target role, as the learner wrote it.")
-
-
-class GapAnalysisIntent(_Intent):
-    """What the learner lacks for a target role, given their skills or their current role."""
-
-    kind: Literal["gap_analysis"]
+class _LearnerIntent(_Intent):
+    # The subclasses narrow `kind`; declaring it here keeps it first in the schema.
+    kind: str
     skills: list[str] = Field(
         description="The skills the learner has, each as written; empty if none."
     )
     current_role: str | None = Field(description="The learner's current role as written, if named.")
     role: str = Field(description="The target role, as the learner wrote it.")
+
+
+class LearningPathIntent(_LearnerIntent):
+    """A path, or the fastest route, to a target role from the learner's skills or current role."""
+
+    kind: Literal["learning_path"]
+
+
+class GapAnalysisIntent(_LearnerIntent):
+    """What the learner lacks for a target role, given their skills or their current role."""
+
+    kind: Literal["gap_analysis"]
 
 
 class CourseSuggestionIntent(_Intent):

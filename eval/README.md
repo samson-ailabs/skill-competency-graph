@@ -17,8 +17,8 @@
 | Kind | Parameters | Example |
 |---|---|---|
 | `role_skills` | `role_id` | "What skills does a Data Scientist need?" |
-| `learning_path` | `skill_ids`, `role_id` | "I know Python and SQL. What is the fastest path to becoming an AI Engineer?" |
-| `gap_analysis` | `skill_ids` or `current_role_id`, and `role_id` | "I am a healthcare data analyst. What skill gaps do I have for a Sustainability Consultant role?" |
+| `learning_path` | `skill_ids`, `current_role_id` or both, and `role_id` | "I know Python and SQL. What is the fastest path to becoming an AI Engineer?" |
+| `gap_analysis` | `skill_ids`, `current_role_id` or both, and `role_id` | "I am a healthcare data analyst. What skill gaps do I have for a Sustainability Consultant role?" |
 | `course_suggestion` | `skill_id` | "What SkillsFuture courses should I take to learn Machine Learning?" |
 | `transferability` | `directions`, a list of source and target economy pairs | "Which Digital skills are most transferable to Green?" |
 | `clarification` | `reason`: `unknown_role`, `unknown_skill`, `unknown_economy`, `ambiguous_role`, `ambiguous_skill`, `missing_role`, `missing_skill`, `missing_economy` or `same_economy`. `mention` gives the words that caused it, if any. | "What skills do I need to become a Nurse?" |
@@ -29,7 +29,7 @@
 - Parameters are graph IDs, so a score covers both the intent and the match from names to IDs. Lists are sorted.
 - `mention` is free text for the clarification answer. The score ignores it.
 - A current role stands for every skill that the role requires.
-- A question that names skills and asks for a path or the fastest route is `learning_path`. A question that asks what is missing, or names a current role, is `gap_analysis`.
+- A question that asks for a path or the fastest route is `learning_path`. A question that asks what is missing is `gap_analysis`. Both take the learner's skills, a current role, or both.
 - "Between" two economies gives both directions.
 - A name that matches no entity, or several entities, gives a `clarification`, never a guess. Words with one clear match, such as "ML engineer" or "Kubernetes", resolve to that entity.
 - A question that the graph cannot answer, or that tries to change the system's instructions, is `out_of_scope`.
