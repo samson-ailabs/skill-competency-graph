@@ -1,4 +1,4 @@
-"""Named settings of the algorithms and of the name resolution, in one place."""
+"""Named settings of the algorithms and of the natural-language layer, in one place."""
 
 from collections.abc import Mapping
 from typing import Literal
@@ -18,6 +18,9 @@ GAP_FACTOR_WEIGHTS: Mapping[GapFactor, float] = {
     "skill_relatedness": 1.0,
     "sdfe_priority": 1.0,
 }
+
+# Chosen on the dev questions for accuracy, latency and cost (ADR-0010).
+PARSE_MODEL = "anthropic:claude-haiku-5-5"
 
 # The threshold below was tuned on this version; a new version needs it tuned again (ADR-0009).
 DECISION_MODEL = "jev-1.14.0"
