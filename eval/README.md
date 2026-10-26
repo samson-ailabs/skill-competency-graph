@@ -10,11 +10,11 @@
 | `split` | `dev` for prompt work, `test` for the final score only |
 | `category` | the kind of question: `sample` (a question from the brief or the dataset), `paraphrase`, `alias`, `typo`, `ambiguous`, `unknown_entity` or `out_of_scope` |
 | `question` | the text that a learner types |
-| `expected` | the intent and its parameters, with graph IDs |
+| `expected` | the intent: its `kind` and its parameters, with graph IDs |
 
-## Intents
+## Kinds
 
-| Intent | Parameters | Example |
+| Kind | Parameters | Example |
 |---|---|---|
 | `role_skills` | `role_id` | "What skills does a Data Scientist need?" |
 | `learning_path` | `skill_ids`, `role_id` | "I know Python and SQL. What is the fastest path to becoming an AI Engineer?" |
@@ -42,4 +42,4 @@ No `dev` question repeats a `test` question with only a small change. Some quest
 
 ## Coverage
 
-Each intent that queries the graph has questions with plain, alias and typo wording. Clarification has the most questions, because it has the most cases: an unknown, ambiguous or missing role, skill or economy, and the same economy twice. Transferability covers each direction between the three economies at least once, except Care to Green, which comes only with a "between" question.
+Each kind that queries the graph has questions with plain, alias and typo wording. Clarification has the most questions, because it has the most cases: an unknown, ambiguous or missing role, skill or economy, and the same economy twice. Transferability covers each direction between the three economies at least once, except Care to Green, which comes only with a "between" question.
