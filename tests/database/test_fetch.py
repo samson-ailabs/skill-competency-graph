@@ -2,6 +2,7 @@ import pytest
 from neo4j import Driver
 
 from skillgraph.database.fetch import (
+    fetch_catalogue_names,
     fetch_courses,
     fetch_economy_evidence,
     fetch_entity_names,
@@ -12,7 +13,15 @@ from skillgraph.database.fetch import (
     fetch_skills,
 )
 from skillgraph.database.ingest import write_graph
-from skillgraph.domain import Course, Prerequisite, RoleDemand, RoleRequirement, Skill, SkillGraph
+from skillgraph.domain import (
+    Course,
+    Prerequisite,
+    Role,
+    RoleDemand,
+    RoleRequirement,
+    Skill,
+    SkillGraph,
+)
 
 pytestmark = pytest.mark.neo4j
 
@@ -148,6 +157,26 @@ def test_fetches_the_names_of_every_role_and_skill(database: Driver) -> None:
         "R3": "Care Coordinator",
     }
     assert names_by_kind["skill"].keys() == {"K0", "K1", "K2", "K3"}
+
+
+def test_catalogue_names_cover_roles_skills_courses_and_tracks(database: Driver) -> None:
+    names = fetch_catalogue_names(database)
+
+    assert {"Data Scientist", "Python", "ML with Python", "Health Informatics"} <= names
+    assert "ICT" not in names
+
+
+def test_role_title_of_several_sectors_gets_its_sector(empty_database: Driver) -> None:
+    other_data_scientist = Role(id="R4", name="Data Scientist", sector_id="S2")
+    write_graph(
+        empty_database, GRAPH.model_copy(update={"roles": (*GRAPH.roles, other_data_scientist)})
+    )
+
+    names = fetch_entity_names(empty_database)["role"]
+
+    assert names["R1"] == "Data Scientist (ICT)"
+    assert names["R4"] == "Data Scientist (Healthcare)"
+    assert names["R2"] == "Health Data Analyst"
 
 
 def test_role_demand_of_an_unknown_skill_fails(database: Driver) -> None:

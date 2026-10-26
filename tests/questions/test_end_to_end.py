@@ -6,10 +6,11 @@ from neo4j import Driver
 from pydantic import SecretStr
 
 from skillgraph.config import Settings
-from skillgraph.database.fetch import fetch_entity_names
+from skillgraph.database.fetch import fetch_catalogue_names, fetch_entity_names
 from skillgraph.queries.reports import PathReport, RoleReport, TransferReport
+from skillgraph.questions.answer import phrase_answer
 from skillgraph.questions.flow import ask_question, build_flow
-from skillgraph.questions.intent import build_parse_model
+from skillgraph.questions.intent import build_chat_model
 from skillgraph.questions.request import Clarification, Refusal, Report, run_request
 from skillgraph.questions.resolve import build_decision_client
 
@@ -17,29 +18,35 @@ pytestmark = [pytest.mark.neo4j, pytest.mark.llm]
 
 
 @pytest.fixture
-def answer(sample_database: Driver, api_key: Callable[[str], str]) -> Callable[[str], list[Report]]:
-    settings = Settings(
+def settings(api_key: Callable[[str], str]) -> Settings:
+    return Settings(
         anthropic_api_key=SecretStr(api_key("ANTHROPIC_API_KEY")),
         typesafe_api_key=SecretStr(api_key("TYPESAFE_API_KEY")),
     )
+
+
+@pytest.fixture
+def run_question(sample_database: Driver, settings: Settings) -> Callable[[str], list[Report]]:
     flow = build_flow(
-        build_parse_model(settings),
+        build_chat_model(settings),
         build_decision_client(settings),
         fetch_entity_names(sample_database),
     )
 
-    def ask(question: str) -> list[Report]:
+    def run(question: str) -> list[Report]:
         outcome = ask_question(flow, str(uuid4()), question)
         if isinstance(outcome, Clarification | Refusal):
             pytest.fail(f"expected a request, got {outcome}")
 
         return run_request(sample_database, outcome)
 
-    return ask
+    return run
 
 
-def test_role_question_lists_the_skills_of_the_role(answer: Callable[[str], list[Report]]) -> None:
-    [report] = answer("What skills do I need to become a Data Scientist?")
+def test_role_question_lists_the_skills_of_the_role(
+    run_question: Callable[[str], list[Report]],
+) -> None:
+    [report] = run_question("What skills do I need to become a Data Scientist?")
 
     assert isinstance(report, RoleReport)
     assert "Machine Learning" in {
@@ -48,9 +55,9 @@ def test_role_question_lists_the_skills_of_the_role(answer: Callable[[str], list
 
 
 def test_path_question_skips_the_skills_the_learner_has(
-    answer: Callable[[str], list[Report]],
+    run_question: Callable[[str], list[Report]],
 ) -> None:
-    [report] = answer("I know Python and SQL. What's the fastest path to AI Engineer?")
+    [report] = run_question("I know Python and SQL. What's the fastest path to AI Engineer?")
 
     assert isinstance(report, PathReport)
     step_names = [report.names[step.skill_id] for step in report.path.steps]
@@ -59,9 +66,33 @@ def test_path_question_skips_the_skills_the_learner_has(
 
 
 def test_transferability_question_ranks_the_skills_of_the_source_economy(
-    answer: Callable[[str], list[Report]],
+    run_question: Callable[[str], list[Report]],
 ) -> None:
-    [report] = answer("Which Green skills are most transferable to Digital?")
+    [report] = run_question("Which Green skills are most transferable to Digital?")
 
     assert isinstance(report, TransferReport)
     assert report.names[report.analysis.transfers[0].skill_id] == "ESG Reporting"
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        "What skills do I need to become a Data Scientist?",
+        "I know Python and SQL. What's the fastest path to AI Engineer?",
+        "Which Green skills are most transferable to Digital?",
+    ],
+)
+def test_answer_to_a_template_question_passes_the_grounding_check(
+    question: str,
+    run_question: Callable[[str], list[Report]],
+    sample_database: Driver,
+    settings: Settings,
+) -> None:
+    answer = phrase_answer(
+        build_chat_model(settings),
+        question,
+        run_question(question),
+        fetch_catalogue_names(sample_database),
+    )
+
+    assert not answer.is_fallback

@@ -15,7 +15,7 @@ from skillgraph.questions.intent import (
     OutOfScopeIntent,
     RoleSkillsIntent,
     TransferabilityIntent,
-    build_parse_model,
+    build_chat_model,
     parse_question,
 )
 
@@ -81,7 +81,7 @@ def test_missing_key_fails_before_any_call() -> None:
     )
 
     with pytest.raises(ValueError, match="ANTHROPIC_API_KEY"):
-        build_parse_model(settings)
+        build_chat_model(settings)
 
 
 @pytest.mark.llm
@@ -144,4 +144,4 @@ def test_real_model_parses_each_kind_of_question(
         anthropic_api_key=SecretStr(api_key("ANTHROPIC_API_KEY")),
     )
 
-    assert parse_question(build_parse_model(settings), question) == expected
+    assert parse_question(build_chat_model(settings), question) == expected

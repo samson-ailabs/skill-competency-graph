@@ -30,7 +30,8 @@ flowchart TB
     parse --> resolve["Resolve names<br/>to graph IDs"]
     resolve --> outcome{Next step?}
     outcome -->|all details known| query["Run the query<br/>(Cypher, Python)"]
-    query --> reports([Query results])
+    query --> phrase["Phrase the answer (LLM),<br/>check it against the facts"]
+    phrase --> answer([Answer])
     outcome -->|out of scope, or limit reached| refusal([Refusal])
     outcome -->|missing or unclear details| ask[/Ask the learner/]
     ask -.->|reply picks an offered option| resolve
@@ -43,6 +44,7 @@ The limit is the number of clarifications for one question; after it, the system
 - **The LLM parses; code decides.** The LLM turns a question into a typed intent with the names as the learner wrote them ([ADR-0010](docs/adr/0010-parse-questions-into-typed-intents-for-fixed-queries.md)). It never writes a query.
 - **Code resolves names to graph IDs.** A decision model chooses among the graph's names when a name is not an exact title. A name that matches no entity, or several, leads to a clarification, never a guess ([ADR-0009](docs/adr/0009-resolve-names-with-a-decision-model-over-candidates.md)).
 - **A fixed LangGraph workflow runs the steps up to a request.** It pauses for a clarification and continues with the learner's reply. The caller then runs the query ([ADR-0011](docs/adr/0011-run-the-conversation-as-a-fixed-langgraph-workflow.md)).
+- **Answers name only graph entities.** The LLM phrases the query facts and refers to each entity by its graph ID. Code checks the IDs and puts in the names. An answer that fails the check falls back to the facts themselves ([ADR-0012](docs/adr/0012-phrase-answers-with-id-markers-and-a-grounding-check.md)).
 - **The queries fetch with Cypher and compute in Python** ([ADR-0004](docs/adr/0004-fetch-with-cypher-compute-in-python.md)): learning path ([ADR-0005](docs/adr/0005-build-learning-paths-from-hard-and-soft-prerequisites.md)), course plan ([ADR-0006](docs/adr/0006-plan-courses-by-fewest-total-hours.md)), gap ranking ([ADR-0007](docs/adr/0007-rank-gaps-by-equal-weight-graph-factors.md)) and transferability ([ADR-0008](docs/adr/0008-rank-transferable-skills-by-target-role-share.md)).
 
 The code has one package per layer in `src/skillgraph/`. `sources` reads a source format, and `database` writes and reads Neo4j. `queries` holds the algorithms and reports, and `questions` holds the natural-language layer. Every design decision has an ADR in [docs/adr](docs/adr).

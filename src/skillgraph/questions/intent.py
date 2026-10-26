@@ -9,7 +9,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from skillgraph.config import Settings
 from skillgraph.domain import Economy
 from skillgraph.questions.templates import render_prompt
-from skillgraph.tuning import PARSE_MODEL
+from skillgraph.tuning import CHAT_MODEL
 
 # The class docstrings and field descriptions are part of the schema that the LLM reads.
 
@@ -97,8 +97,8 @@ class _IntentReply(_Intent):
     intent: Intent
 
 
-def build_parse_model(settings: Settings) -> BaseChatModel:
-    """Returns the chat model that parses questions.
+def build_chat_model(settings: Settings) -> BaseChatModel:
+    """Returns the chat model that parses questions and phrases answers.
 
     Raises:
         ValueError: No Anthropic API key is set.
@@ -106,7 +106,7 @@ def build_parse_model(settings: Settings) -> BaseChatModel:
     if settings.anthropic_api_key is None:
         raise ValueError("ANTHROPIC_API_KEY is not set; it is needed to parse questions")
 
-    return init_chat_model(PARSE_MODEL, api_key=settings.anthropic_api_key.get_secret_value())
+    return init_chat_model(CHAT_MODEL, api_key=settings.anthropic_api_key.get_secret_value())
 
 
 def parse_question(model: BaseChatModel, question: str) -> Intent:

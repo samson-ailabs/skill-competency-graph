@@ -1,0 +1,132 @@
+"""Phrases what the system tells the learner, naming only entities from the graph (ADR-0012)."""
+
+import re
+from collections.abc import Mapping, Sequence
+from functools import cache
+from typing import NamedTuple, get_args
+
+from langchain_core.language_models import BaseChatModel
+
+from skillgraph.domain import Economy, EntityKind
+from skillgraph.questions.facts import build_facts, mark
+from skillgraph.questions.request import Clarification, ClarificationReason, Refusal, Report
+from skillgraph.questions.templates import render_prompt
+from skillgraph.tuning import MAX_OFFERED_CANDIDATES
+
+
+def _join_choices(names: Sequence[str]) -> str:
+    return f"{', '.join(names[:-1])} or {names[-1]}"
+
+
+_MARKER = re.compile(r"\[\[([^\[\]]+)\]\]")
+_ECONOMIES: tuple[str, ...] = get_args(Economy)
+_ECONOMY_CHOICES = _join_choices(_ECONOMIES)
+
+_FOLLOW_UPS: dict[ClarificationReason, str] = {
+    "unknown_role": 'I could not find a role called "{mention}". Which role do you mean?',
+    "unknown_skill": 'I could not find a skill called "{mention}". Which skill do you mean?',
+    "ambiguous_role": 'Which role do you mean by "{mention}": {options}?',
+    "ambiguous_skill": 'Which skill do you mean by "{mention}": {options}?',
+    "missing_role": "Which role do you want to reach?",
+    "missing_skill": "Which skill do you mean?",
+    "missing_economy": f"Which economy do you mean: {_ECONOMY_CHOICES}?",
+    "unknown_economy": f'"{{mention}}" is not an economy that I know. Is it {_ECONOMY_CHOICES}?',
+    "same_economy": "Transfer needs two different economies. Which other one do you mean?",
+}
+_ONE_CANDIDATE = 'By "{mention}", do you mean {options}?'
+_TOO_MANY_CANDIDATES = '"{mention}" fits {count} {kind}s. Please give a fuller name.'
+_REFUSALS = {
+    "out_of_scope": (
+        "I can answer questions about the skills that a role needs, learning paths, skill gaps, "
+        f"courses, and skills that transfer between the {', '.join(_ECONOMIES)} economies."
+    ),
+    "not_understood": "Sorry, I could not understand the question. Please ask it again.",
+}
+
+
+class Answer(NamedTuple):
+    """The answer text, and whether it is the plain facts because the LLM's text failed."""
+
+    text: str
+    is_fallback: bool
+
+
+def phrase_answer(
+    model: BaseChatModel,
+    question: str,
+    reports: Sequence[Report],
+    catalogue_names: frozenset[str],
+) -> Answer:
+    """Returns the LLM's answer from the reports, or the facts when it names anything else."""
+    facts = "\n".join(build_facts(reports))
+    report_names: dict[str, str] = {}
+    for report in reports:
+        report_names |= report.names
+
+    names = {entity_id: report_names[entity_id] for entity_id in _MARKER.findall(facts)}
+
+    legend = "\n".join(f"{mark(entity_id)} = {name}" for entity_id, name in sorted(names.items()))
+    answer_input = render_prompt(
+        "phrase_answer_input", {"question": question, "facts": facts, "names": legend}
+    )
+    reply = model.invoke([("system", render_prompt("phrase_answer", {})), ("user", answer_input)])
+    if is_grounded(reply.text, names, catalogue_names):
+        return Answer(_put_names(reply.text, names), is_fallback=False)
+
+    return Answer(_put_names(facts, names), is_fallback=True)
+
+
+def is_grounded(text: str, names: Mapping[str, str], catalogue_names: frozenset[str]) -> bool:
+    """Returns whether each marker in the text is a known fact and no other name is written out."""
+    for entity_id in _MARKER.findall(text):
+        if entity_id not in names:
+            return False
+
+    fact_names = {name.lower() for name in names.values()}
+    prose = _MARKER.sub(" ", text)
+    for name in _compile_name_pattern(catalogue_names).findall(prose):
+        if name.lower() not in fact_names:
+            return False
+
+    return True
+
+
+def phrase_clarification(
+    clarification: Clarification, names_by_kind: Mapping[EntityKind, Mapping[str, str]]
+) -> str:
+    """Returns the follow-up question that asks the learner for the missing detail."""
+    kind = clarification.entity_kind
+    candidate_ids = clarification.candidate_ids
+    if kind is None or not candidate_ids:
+        return _FOLLOW_UPS[clarification.reason].format(mention=clarification.mention)
+
+    if len(candidate_ids) > MAX_OFFERED_CANDIDATES:
+        return _TOO_MANY_CANDIDATES.format(
+            mention=clarification.mention, count=len(candidate_ids), kind=kind
+        )
+
+    candidate_names = [names_by_kind[kind][candidate_id] for candidate_id in candidate_ids]
+    if len(candidate_names) == 1:
+        return _ONE_CANDIDATE.format(mention=clarification.mention, options=candidate_names[0])
+
+    return _FOLLOW_UPS[clarification.reason].format(
+        mention=clarification.mention, options=_join_choices(candidate_names)
+    )
+
+
+def phrase_refusal(refusal: Refusal) -> str:
+    """Returns why the system does not answer the question."""
+    return _REFUSALS[refusal.reason]
+
+
+# The longest names come first, so a name that contains a shorter name matches as itself.
+@cache
+def _compile_name_pattern(catalogue_names: frozenset[str]) -> re.Pattern[str]:
+    alternatives = "|".join(
+        re.escape(name) for name in sorted(catalogue_names, key=len, reverse=True)
+    )
+    return re.compile(rf"(?<!\w)(?:{alternatives})(?!\w)", re.IGNORECASE)
+
+
+def _put_names(text: str, names: Mapping[str, str]) -> str:
+    return _MARKER.sub(lambda marker: f"**{names[marker[1]]}**", text)

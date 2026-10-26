@@ -19,11 +19,17 @@ GAP_FACTOR_WEIGHTS: Mapping[GapFactor, float] = {
     "sdfe_priority": 1.0,
 }
 
-# Chosen on the dev questions for accuracy, latency and cost (ADR-0010).
-PARSE_MODEL = "anthropic:claude-haiku-5-5"
+# Chosen for parsing on the dev questions (ADR-0010); the answers reuse it.
+CHAT_MODEL = "anthropic:claude-haiku-5-5"
 
 # After this many clarifications for one question, the system stops asking (ADR-0011).
 MAX_CLARIFICATIONS = 2
+
+# A clarification offers at most this many candidates; with more, it asks for a fuller name.
+MAX_OFFERED_CANDIDATES = 3
+
+# An answer lists at most this many items of one kind; a path lists every step.
+MAX_LISTED_ITEMS = 5
 
 # The threshold below was tuned on this version; a new version needs it tuned again (ADR-0009).
 DECISION_MODEL = "jev-1.14.0"

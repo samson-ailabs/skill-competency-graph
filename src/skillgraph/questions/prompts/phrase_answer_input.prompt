@@ -1,0 +1,17 @@
+---
+name: phrase_answer_input
+version: "1"
+description: The learner's question with the graph facts and the names behind their markers.
+input:
+  schema:
+    question: string
+    facts: string
+    names: string
+---
+Question: {{question}}
+
+Facts:
+{{facts}}
+
+Names:
+{{names}}

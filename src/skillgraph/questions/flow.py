@@ -305,7 +305,7 @@ def _current_role_id(
 
 
 def _skill_ids(skills: list[str], entity_ids: Mapping[Mention, str]) -> tuple[str, ...]:
-    # Two names can resolve to one skill, such as "Docker" and "Kubernetes".
+    # Several names can resolve to one skill.
     return tuple(sorted({entity_ids[Mention("skill", skill)] for skill in skills}))
 
 

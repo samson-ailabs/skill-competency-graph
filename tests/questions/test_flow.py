@@ -9,7 +9,7 @@ from stubs import StubModel, build_stub_client, build_stub_model
 from skillgraph.config import Settings
 from skillgraph.domain import EntityKind
 from skillgraph.questions.flow import ask_question, build_flow
-from skillgraph.questions.intent import build_parse_model
+from skillgraph.questions.intent import build_chat_model
 from skillgraph.questions.request import (
     Clarification,
     GapAnalysisRequest,
@@ -187,7 +187,7 @@ def test_learner_answers_a_clarification_in_their_own_words(
         anthropic_api_key=SecretStr(api_key("ANTHROPIC_API_KEY")),
         typesafe_api_key=SecretStr(api_key("TYPESAFE_API_KEY")),
     )
-    flow = build_flow(build_parse_model(settings), build_decision_client(settings), NAMES)
+    flow = build_flow(build_chat_model(settings), build_decision_client(settings), NAMES)
     conversation_id = str(uuid4())
 
     clarification = ask_question(flow, conversation_id, "What skills does a data analyst need?")

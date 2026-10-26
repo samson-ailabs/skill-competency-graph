@@ -128,8 +128,8 @@ def choose_candidate(
     client: httpx.Client | None,
 ) -> str | None:
     """Returns the ID of the offered candidate that the learner's reply picks, or None."""
-    # A reply can name a candidate to reject it ("not FinTech, the other one"), so only a
-    # reply whose words all lie in one name picks it.
+    # A reply can name a candidate only to reject it, so only a reply whose words all lie in
+    # one name picks it.
     reply_ids = _find_containing_ids(reply, candidate_names)
     if len(reply_ids) == 1:
         return reply_ids[0]

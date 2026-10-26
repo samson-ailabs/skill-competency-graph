@@ -1,5 +1,6 @@
 """Reads parts of the skill graph from Neo4j into domain records (ADR-0004)."""
 
+from collections import Counter
 from collections.abc import Collection
 from typing import LiteralString
 
@@ -89,19 +90,38 @@ def fetch_names(driver: Driver, ids: Collection[str]) -> dict[str, str]:
 
 
 def fetch_entity_names(driver: Driver) -> dict[EntityKind, dict[str, str]]:
-    """Returns the name of every role and every skill, by kind and ID."""
+    """Returns every role and skill name by kind and ID; a shared role title adds its sector."""
     records, _, _ = driver.execute_query(
         """
-        MATCH (role:Role) RETURN 'role' AS kind, role.id AS id, role.name AS name
+        MATCH (role:Role)-[:IN_SECTOR]->(sector:Sector)
+        RETURN 'role' AS kind, role.id AS id, role.name AS name, sector.name AS sector
         UNION ALL
-        MATCH (skill:Skill) RETURN 'skill' AS kind, skill.id AS id, skill.name AS name
+        MATCH (skill:Skill)
+        RETURN 'skill' AS kind, skill.id AS id, skill.name AS name, null AS sector
         """
     )
+    role_title_counts = Counter(record["name"] for record in records if record["kind"] == "role")
 
     names_by_kind: dict[EntityKind, dict[str, str]] = {"role": {}, "skill": {}}
     for record in records:
-        names_by_kind[record["kind"]][record["id"]] = record["name"]
+        name = record["name"]
+        if record["kind"] == "role" and role_title_counts[name] > 1:
+            name = f"{name} ({record['sector']})"
+
+        names_by_kind[record["kind"]][record["id"]] = name
+
     return names_by_kind
+
+
+def fetch_catalogue_names(driver: Driver) -> frozenset[str]:
+    """Returns the name of every role, skill, course and track, as the graph spells it."""
+    records, _, _ = driver.execute_query(
+        """
+        MATCH (node) WHERE node:Role OR node:Skill OR node:Course OR node:Track
+        RETURN DISTINCT node.name AS name
+        """
+    )
+    return frozenset(record["name"] for record in records)
 
 
 def fetch_skills(driver: Driver, skill_ids: list[str]) -> list[Skill]:

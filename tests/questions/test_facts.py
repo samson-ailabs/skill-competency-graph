@@ -1,0 +1,105 @@
+from skillgraph.domain import Course, Prerequisite, Skill
+from skillgraph.queries.courses import CoursePlan, PlanCourse
+from skillgraph.queries.gaps import FactorScore, Gap, GapAnalysis
+from skillgraph.queries.paths import LearningPath, PathStep
+from skillgraph.queries.reports import CourseReport, GapReport, PathReport, TransferReport
+from skillgraph.queries.transfer import TransferAnalysis
+from skillgraph.questions.facts import build_facts
+
+COURSE = Course(id="C1", name="ML Basics", provider="NUS", duration_hours=40, is_sfc_funded=True)
+PATH = LearningPath(
+    steps=[
+        PathStep("K1", is_gap=False, proficiency_level=None, needed_for=("K2",)),
+        PathStep("K2", is_gap=True, proficiency_level=3, needed_for=()),
+    ],
+    recommendations=[Prerequisite(prerequisite_id="K0", skill_id="K2", strength="soft")],
+)
+PLAN = CoursePlan(
+    courses=[PlanCourse(COURSE, ("K2",))],
+    total_hours=40,
+    skill_ids_without_course=["K1"],
+    skill_ids_with_easier_course=[],
+    is_optimal=True,
+)
+
+
+def path_report(path: LearningPath = PATH) -> PathReport:
+    return PathReport("R1", ("K9",), path, PLAN, {})
+
+
+def test_path_step_says_why_it_is_on_the_path() -> None:
+    facts = build_facts([path_report()])
+
+    assert "1. [[K1]]: it is a hard prerequisite of [[K2]]" in facts
+    assert "2. [[K2]]: [[R1]] requires it at level 3" in facts
+
+
+def test_path_says_that_only_hard_prerequisites_fix_the_order() -> None:
+    facts = "\n".join(build_facts([path_report()]))
+
+    assert "Only a hard prerequisite fixes the order of two steps." in facts
+    assert "[[K0]] would help before [[K2]]. It is a soft prerequisite" in facts
+
+
+def test_path_lists_the_course_plan_and_the_skills_without_a_course() -> None:
+    facts = build_facts([path_report()])
+
+    assert "- [[C1]] (NUS, 40 hours, SFC-funded) covers [[K2]]" in facts
+    assert "No course teaches [[K1]]." in facts
+
+
+def test_path_counts_the_skills_of_the_learner() -> None:
+    facts = build_facts([path_report()])
+
+    assert facts[0] == "The learner has these skills, which the analysis already counts: [[K9]]"
+
+
+def test_empty_path_says_that_the_learner_has_every_skill() -> None:
+    facts = build_facts([path_report(LearningPath(steps=[], recommendations=[]))])
+
+    assert facts[-1] == "The learner already has every skill that [[R1]] requires."
+
+
+def test_gap_gives_its_reasons_and_its_missing_prerequisites() -> None:
+    gap = Gap(
+        "K2",
+        score=0.8,
+        factors=(
+            FactorScore("role_specificity", value=0.2, contribution=0.2),
+            FactorScore("unlocked_gaps", value=1.0, contribution=0.6),
+            FactorScore("sdfe_priority", value=0.0, contribution=0.0),
+        ),
+        missing_prerequisite_ids=("K1",),
+    )
+    report = GapReport("R1", (), GapAnalysis([gap], []), {"K2": []}, {})
+
+    facts = build_facts([report])
+
+    assert "1. [[K2]]: other gaps need it first; few other roles need it" in facts
+    assert "   Hard prerequisites that the learner must learn first: [[K1]]" in facts
+    assert "   No course teaches it." in facts
+
+
+def test_long_course_list_says_how_many_it_leaves_out() -> None:
+    courses = [COURSE.model_copy(update={"id": f"C{number}"}) for number in range(7)]
+
+    facts = build_facts([CourseReport("K2", courses, {})])
+
+    assert len([fact for fact in facts if fact[0].isdigit()]) == 5
+    assert facts[-1] == "The list above leaves out 2 more."
+
+
+def test_transfer_without_evidence_marks_the_labels_as_not_specific() -> None:
+    analysis = TransferAnalysis(
+        has_economy_data=True,
+        transfers=[],
+        target_role_count=3,
+        label_fallback=[Skill(id="K1", name="Data Analytics", transferability="High")],
+    )
+
+    facts = build_facts([TransferReport("Digital", "Green", analysis, {})])
+
+    assert facts == [
+        "No Digital skill has evidence in the Green economy in the graph.",
+        "By their general transferability label only, not specific to Green: [[K1]] (High)",
+    ]
