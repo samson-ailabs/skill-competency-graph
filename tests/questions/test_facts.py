@@ -9,8 +9,8 @@ from skillgraph.questions.facts import build_fact_text, build_facts
 COURSE = Course(id="C1", name="ML Basics", provider="NUS", duration_hours=40, is_sfc_funded=True)
 PATH = LearningPath(
     steps=[
-        PathStep("K1", is_gap=False, proficiency_level=None, needed_for=("K2",)),
-        PathStep("K2", is_gap=True, proficiency_level=3, needed_for=()),
+        PathStep("K1", is_gap=False, proficiency_level=None, needed_for=("K2",), helps_before=()),
+        PathStep("K2", is_gap=True, proficiency_level=3, needed_for=(), helps_before=()),
     ],
     recommendations=[Prerequisite(prerequisite_id="K0", skill_id="K2", strength="soft")],
 )
@@ -34,10 +34,48 @@ def test_path_step_says_why_it_is_on_the_path() -> None:
     assert "2. [[K2]]: [[R1]] requires it at level 3" in facts
 
 
-def test_path_says_that_only_hard_prerequisites_fix_the_order() -> None:
+def test_path_step_names_the_later_step_that_it_is_a_soft_prerequisite_of() -> None:
+    path = LearningPath(
+        steps=[
+            PathStep(
+                "K1", is_gap=True, proficiency_level=None, needed_for=(), helps_before=("K2",)
+            ),
+            PathStep("K2", is_gap=True, proficiency_level=None, needed_for=(), helps_before=()),
+        ],
+        recommendations=[],
+    )
+
+    facts = build_facts([path_report(path)])
+
+    assert "1. [[K1]]: [[R1]] requires it; it is a soft prerequisite of [[K2]]" in facts
+
+
+def test_path_names_the_steps_that_no_prerequisite_places() -> None:
+    path = LearningPath(
+        steps=[
+            PathStep("K1", is_gap=True, proficiency_level=None, needed_for=(), helps_before=()),
+            PathStep(
+                "K2", is_gap=True, proficiency_level=None, needed_for=(), helps_before=("K4",)
+            ),
+            PathStep("K3", is_gap=True, proficiency_level=None, needed_for=(), helps_before=()),
+            PathStep("K4", is_gap=True, proficiency_level=None, needed_for=(), helps_before=()),
+        ],
+        recommendations=[],
+    )
+
+    facts = build_facts([path_report(path)])
+
+    assert (
+        "No prerequisite on the path places these steps, only difficulty and the required "
+        "level: [[K1]], [[K3]]."
+    ) in facts
+
+
+def test_path_says_that_only_a_hard_prerequisite_must_come_first() -> None:
     facts = "\n".join(build_facts([path_report()]))
 
-    assert "Only a hard prerequisite fixes the order of two steps." in facts
+    assert "A hard prerequisite must come before its skill." in facts
+    assert "A soft prerequisite on the path comes before its skill too, but only as a" in facts
     assert "[[K0]] would help before [[K2]]. It is a soft prerequisite" in facts
 
 

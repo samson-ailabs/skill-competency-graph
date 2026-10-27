@@ -4,7 +4,9 @@ import re
 from collections.abc import Callable, Mapping, Sequence
 
 from skillgraph.domain import Course, ProficiencyLevel
+from skillgraph.queries.courses import CoursePlan
 from skillgraph.queries.gaps import Gap
+from skillgraph.queries.paths import PathStep
 from skillgraph.queries.reports import (
     CourseReport,
     GapReport,
@@ -25,6 +27,13 @@ _FACTOR_REASONS: dict[GapFactor, str] = {
 
 
 MARKER = re.compile(r"\[\[([^\[\]]+)\]\]")
+
+# How the steps of a path are ordered (ADR-0005).
+ORDER_RULE = (
+    "A hard prerequisite must come before its skill. "
+    "A soft prerequisite on the path comes before its skill too, but only as a suggestion. "
+    "Any other order follows difficulty and the required level, not a prerequisite."
+)
 
 
 def mark(entity_id: str) -> str:
@@ -97,18 +106,16 @@ def _build_path_facts(report: PathReport) -> list[str]:
 
     facts.append(f"Learning path to {role}, in order:")
     for number, step in enumerate(report.path.steps, start=1):
-        reasons = []
-        if step.is_gap:
-            reasons.append(f"{role} requires it{_format_level(step.proficiency_level)}")
-        if step.needed_for:
-            reasons.append(f"it is a hard prerequisite of {_format_marks(step.needed_for)}")
-
+        reasons = build_step_reasons(step, report.role_id, mark)
         facts.append(f"{number}. {mark(step.skill_id)}: {'; '.join(reasons)}")
 
-    facts.append(
-        "Only a hard prerequisite fixes the order of two steps. "
-        "Any other order follows difficulty and the required level, not a prerequisite."
-    )
+    facts.append(ORDER_RULE)
+    step_ids_outside_prerequisites = _find_step_ids_outside_prerequisites(report.path.steps)
+    if step_ids_outside_prerequisites:
+        facts.append(
+            "No prerequisite on the path places these steps, only difficulty and the required "
+            f"level: {_format_marks(step_ids_outside_prerequisites)}."
+        )
     for edge in report.path.recommendations:
         facts.append(
             f"{mark(edge.prerequisite_id)} would help before {mark(edge.skill_id)}. "
@@ -116,6 +123,31 @@ def _build_path_facts(report: PathReport) -> list[str]:
         )
 
     return facts
+
+
+def build_step_reasons(step: PathStep, role_id: str, name: Callable[[str], str]) -> list[str]:
+    """Returns why the step is on the path, with each entity written by `name`."""
+    reasons = []
+    if step.is_gap:
+        reasons.append(f"{name(role_id)} requires it{_format_level(step.proficiency_level)}")
+    if step.needed_for:
+        reasons.append(f"it is a hard prerequisite of {_join(step.needed_for, name)}")
+    if step.helps_before:
+        reasons.append(f"it is a soft prerequisite of {_join(step.helps_before, name)}")
+
+    return reasons
+
+
+def _find_step_ids_outside_prerequisites(steps: Sequence[PathStep]) -> list[str]:
+    dependent_ids: set[str] = set()
+    for step in steps:
+        dependent_ids.update(step.needed_for, step.helps_before)
+
+    return [
+        step.skill_id
+        for step in steps
+        if not step.needed_for and not step.helps_before and step.skill_id not in dependent_ids
+    ]
 
 
 def _build_plan_facts(report: PathReport) -> list[str]:
@@ -128,16 +160,27 @@ def _build_plan_facts(report: PathReport) -> list[str]:
         course = _format_course(plan_course.course)
         facts.append(f"- {course} covers {_format_marks(plan_course.skill_ids)}")
 
-    if plan.skill_ids_without_course:
-        facts.append(f"No course teaches {_format_marks(plan.skill_ids_without_course)}.")
-    if plan.skill_ids_with_easier_course:
-        easier_skills = _format_marks(plan.skill_ids_with_easier_course)
-        facts.append(f"Only a course easier than needed covers {easier_skills}.")
-    if not plan.is_optimal:
-        facts.append("The plan may not be the shortest, because the search hit its time limit.")
-
+    facts += build_plan_caveats(plan, mark)
     facts.append("The fastest path means the fewest total course hours.")
     return facts
+
+
+def build_plan_caveats(plan: CoursePlan, name: Callable[[str], str]) -> list[str]:
+    """Returns what the course plan leaves out or cannot promise, with each skill by `name`."""
+    caveats = []
+    if plan.skill_ids_without_course:
+        caveats.append(f"No course teaches {_join(plan.skill_ids_without_course, name)}.")
+    if plan.skill_ids_with_easier_course:
+        easier_skills = _join(plan.skill_ids_with_easier_course, name)
+        caveats.append(f"Only a course easier than needed covers {easier_skills}.")
+    if not plan.is_optimal:
+        caveats.append("The plan may not be the shortest, because the search hit its time limit.")
+
+    return caveats
+
+
+def _join(entity_ids: Sequence[str], name: Callable[[str], str]) -> str:
+    return ", ".join(name(entity_id) for entity_id in entity_ids)
 
 
 def _build_gap_facts(report: GapReport) -> list[str]:
@@ -251,7 +294,7 @@ def _format_level(level: ProficiencyLevel | None) -> str:
 
 
 def _format_marks(entity_ids: Sequence[str]) -> str:
-    return ", ".join(mark(entity_id) for entity_id in entity_ids)
+    return _join(entity_ids, mark)
 
 
 def _format_course(course: Course) -> str:

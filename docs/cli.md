@@ -79,7 +79,8 @@ Learning path to Data Scientist, in order:
 2. SQL & Database Management: Data Scientist requires it
 3. Statistical Analysis: Data Scientist requires it; it is a hard prerequisite of Machine Learning
 4. Machine Learning: Data Scientist requires it
-Only a hard prerequisite fixes the order of two steps. Any other order follows difficulty and the required level, not a prerequisite.
+A hard prerequisite must come before its skill. A soft prerequisite on the path comes before its skill too, but only as a suggestion. Any other order follows difficulty and the required level, not a prerequisite.
+No prerequisite on the path places these steps, only difficulty and the required level: SQL & Database Management.
 Course plan with the fewest total hours (108 hours):
 - Data Visualisation with Python & Tableau (NUS-ISS, 24 hours, SFC-funded) covers Python Programming
 - SQL for Data Professionals (Temasek Polytechnic, 24 hours, SFC-funded) covers SQL & Database Management
@@ -144,17 +145,15 @@ The fastest path to a role:
 
 ```console
 $ uv run skillgraph ask "I know Python and SQL. What's the fastest path to becoming an AI Engineer?"
-The fastest route to AI / Machine Learning Engineer is the one with the fewest total course hours: 188 hours across five courses. You already have Python Programming and SQL & Database Management, so you can start with the first step.
+You already have Python Programming and SQL & Database Management, so those are not in the path. Under this plan, the fastest route to AI / Machine Learning Engineer is the one with the fewest course hours, 188 in total.
 
-1. Statistical Analysis via Machine Learning Fundamentals (60 hours). It is a hard prerequisite of Machine Learning, so it must come before that skill.
-2. AI Ethics & Governance via Responsible AI & Governance (24 hours). AI / Machine Learning Engineer requires it.
-3. DevOps & CI/CD via MLOps & Model Deployment (32 hours). It is a hard prerequisite of MLOps.
-4. Machine Learning via Machine Learning Fundamentals, covered by the same 60 hours as step 1. AI / Machine Learning Engineer requires it, and it is a hard prerequisite of Deep Learning and MLOps.
-5. Generative AI via AI in Education & Adaptive Learning (32 hours). AI / Machine Learning Engineer requires it.
-6. Deep Learning via Deep Learning & Neural Networks (40 hours). AI / Machine Learning Engineer requires it.
-7. MLOps via MLOps & Model Deployment, covered by the same 32 hours as step 3. AI / Machine Learning Engineer requires it.
-
-Steps 2, 5 and 6 have no prerequisite fixing their position, so you can reorder them. The facts do not say how long each skill takes beyond the course hours.
+1. Statistical Analysis, through Machine Learning Fundamentals (60 hours). It is a hard prerequisite of Machine Learning, so it must come first.
+2. AI Ethics & Governance, through Responsible AI & Governance (24 hours). AI / Machine Learning Engineer requires it. No prerequisite fixes its place, so its position follows difficulty and required level.
+3. DevOps & CI/CD, through MLOps & Model Deployment (32 hours). It is a hard prerequisite of MLOps.
+4. Machine Learning, also covered by Machine Learning Fundamentals. AI / Machine Learning Engineer requires it, and it is a hard prerequisite of Deep Learning and MLOps.
+5. Generative AI, through AI in Education & Adaptive Learning (32 hours). AI / Machine Learning Engineer requires it. Machine Learning is only a soft prerequisite here, so taking it first is a suggestion.
+6. Deep Learning, through Deep Learning & Neural Networks (40 hours). AI / Machine Learning Engineer requires it.
+7. MLOps, also covered by MLOps & Model Deployment. AI / Machine Learning Engineer requires it.
 ```
 
 The skills that transfer between economies:

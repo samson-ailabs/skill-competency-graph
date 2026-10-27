@@ -32,8 +32,8 @@ def test_hard_prerequisite_joins_the_path_before_its_skill() -> None:
     path = find_learning_path([], require("K3"), [prerequisite("K4", "K3")], SKILLS)
 
     assert path.steps == [
-        PathStep("K4", is_gap=False, proficiency_level=None, needed_for=("K3",)),
-        PathStep("K3", is_gap=True, proficiency_level=None, needed_for=()),
+        PathStep("K4", is_gap=False, proficiency_level=None, needed_for=("K3",), helps_before=()),
+        PathStep("K3", is_gap=True, proficiency_level=None, needed_for=(), helps_before=()),
     ]
 
 
@@ -58,10 +58,10 @@ def test_soft_prerequisite_orders_skills_already_on_the_path() -> None:
     path = find_learning_path([], require("K3", "K4"), [prerequisite("K4", "K3", "soft")], SKILLS)
 
     # Without the prerequisite, the easier K3 would come first. A soft prerequisite on the
-    # path unlocks nothing and is no recommendation.
+    # path unlocks nothing and is no recommendation, but the step names it as its reason.
     assert path.steps == [
-        PathStep("K4", is_gap=True, proficiency_level=None, needed_for=()),
-        PathStep("K3", is_gap=True, proficiency_level=None, needed_for=()),
+        PathStep("K4", is_gap=True, proficiency_level=None, needed_for=(), helps_before=("K3",)),
+        PathStep("K3", is_gap=True, proficiency_level=None, needed_for=(), helps_before=()),
     ]
     assert path.recommendations == []
 

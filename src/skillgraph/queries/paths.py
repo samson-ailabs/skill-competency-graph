@@ -7,6 +7,7 @@ from typing import NamedTuple
 from skillgraph.domain import (
     CORE_SKILL_LEVEL_ORDER,
     Prerequisite,
+    PrerequisiteStrength,
     ProficiencyLevel,
     RoleRequirement,
     Skill,
@@ -20,6 +21,7 @@ class PathStep(NamedTuple):
     is_gap: bool
     proficiency_level: ProficiencyLevel | None
     needed_for: tuple[str, ...]
+    helps_before: tuple[str, ...]
 
 
 class LearningPath(NamedTuple):
@@ -58,14 +60,16 @@ def find_learning_path(
         for edge in prerequisites
         if edge.prerequisite_id in path_ids and edge.skill_id in path_ids
     ]
-    dependent_ids = _find_dependent_ids(path_prerequisites)
+    hard_dependent_ids = _find_dependent_ids(path_prerequisites, "hard")
+    soft_dependent_ids = _find_dependent_ids(path_prerequisites, "soft")
 
     steps = [
         PathStep(
             skill_id,
             is_gap=skill_id in gap_levels,
             proficiency_level=gap_levels.get(skill_id),
-            needed_for=dependent_ids.get(skill_id, ()),
+            needed_for=hard_dependent_ids.get(skill_id, ()),
+            helps_before=soft_dependent_ids.get(skill_id, ()),
         )
         for skill_id in _order_skills(path_ids, path_prerequisites, skills, gap_levels)
     ]
@@ -133,10 +137,12 @@ def _get_level_rank(level: ProficiencyLevel | None) -> tuple[int, int]:
     return (1, CORE_SKILL_LEVEL_ORDER.index(level))
 
 
-def _find_dependent_ids(path_prerequisites: Sequence[Prerequisite]) -> dict[str, tuple[str, ...]]:
+def _find_dependent_ids(
+    path_prerequisites: Sequence[Prerequisite], strength: PrerequisiteStrength
+) -> dict[str, tuple[str, ...]]:
     dependent_ids: dict[str, list[str]] = {}
     for edge in path_prerequisites:
-        if edge.strength == "hard":
+        if edge.strength == strength:
             dependent_ids.setdefault(edge.prerequisite_id, []).append(edge.skill_id)
 
     return {skill_id: tuple(sorted(ids)) for skill_id, ids in dependent_ids.items()}
