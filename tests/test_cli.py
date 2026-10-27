@@ -73,6 +73,47 @@ def test_gaps_take_a_current_role() -> None:
 
 @pytest.mark.neo4j
 @pytest.mark.usefixtures("sample_database")
+def test_explore_writes_the_page_with_the_sample_learners(tmp_path: Path) -> None:
+    page = tmp_path / "explorer.html"
+
+    run = RUNNER.invoke(app, ["explore", "--output", str(page), "--no-open"])
+
+    assert run.exit_code == 0
+    assert "LP-01 · Alex (Career Switcher)" in page.read_text()
+
+
+@pytest.mark.neo4j
+@pytest.mark.usefixtures("sample_database")
+def test_explore_reports_a_page_that_it_cannot_write(tmp_path: Path) -> None:
+    page = tmp_path / "missing folder" / "explorer.html"
+
+    run = RUNNER.invoke(app, ["explore", "--output", str(page), "--no-open"])
+
+    assert run.exit_code == 1
+    assert "cannot write" in run.output
+
+
+@pytest.mark.neo4j
+@pytest.mark.usefixtures("sample_database")
+def test_explore_selects_the_profile_that_it_is_given() -> None:
+    run = RUNNER.invoke(app, ["explore", "--profile", "LP-02", "--json"])
+
+    output = json.loads(run.stdout)
+    assert output["paths"][output["start_index"]]["label"].startswith("LP-02")
+
+
+@pytest.mark.neo4j
+@pytest.mark.usefixtures("sample_database")
+def test_explore_adds_a_custom_learner_and_selects_it() -> None:
+    run = RUNNER.invoke(app, ["explore", "--role", "Data Scientist", "--json"])
+
+    output = json.loads(run.stdout)
+    assert [path["label"] for path in output["paths"]][-1] == "Custom learner"
+    assert output["start_index"] == len(output["paths"]) - 1
+
+
+@pytest.mark.neo4j
+@pytest.mark.usefixtures("sample_database")
 def test_transfer_prints_the_evidence() -> None:
     run = RUNNER.invoke(app, ["transfer", "Digital", "Care"])
 

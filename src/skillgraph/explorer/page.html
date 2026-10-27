@@ -1,0 +1,1353 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Skill graph explorer</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/basecoat-css@1.1.0/dist/basecoat.cdn.min.css"
+      integrity="sha384-pGk605ml41MkC5v6mwKQprSH7YgU5ZhqFrTH+liRoLfHsuOg7bGreN2+Dcb63/Ur"
+      crossorigin="anonymous">
+<script src="https://cdn.jsdelivr.net/npm/@antv/g6@5.1.1/dist/g6.min.js"
+        integrity="sha384-UD8c5szelcdeclSWhUiFuz1tiZeIweaJygrWmWcSllSAfocHUyRyQZ5iiQ0J1MGm"
+        crossorigin="anonymous"></script>
+<style>
+  /* The graph canvas reads these colours, so each theme sets them in hex. */
+  :root {
+    --graph-surface: #fafafa; --graph-text: #27272a; --graph-edge: #d4d4d8;
+    --graph-edge-strong: #52525b; --graph-node-stroke: #ffffff; --graph-label-background: #fafafa;
+    --graph-known: #16a34a; --graph-selected: #ca8a04;
+  }
+  /* The browser draws native controls, such as the select, in the scheme of the theme. */
+  .dark {
+    color-scheme: dark;
+    --graph-surface: #0a0a0b; --graph-text: #e4e4e7; --graph-edge: #3f3f46;
+    --graph-edge-strong: #d4d4d8; --graph-node-stroke: #18181b; --graph-label-background: #0a0a0b;
+    --graph-selected: #facc15;
+  }
+  /* A theme switch changes every colour at once; per-control transitions would lag behind. */
+  .theme-switching, .theme-switching * { transition: none !important; }
+  html, body { margin: 0; height: 100%; }
+  [hidden] { display: none !important; }
+  body { overflow: hidden; background: var(--graph-surface); color: var(--foreground); }
+
+  .app { display: grid; grid-template-columns: 380px 1fr; height: 100vh; }
+  .side-panel { display: flex; flex-direction: column; min-height: 0; background: var(--background); border-right: 1px solid var(--border); }
+  .side-header { display: flex; flex-direction: column; gap: 14px; padding: 18px 20px 14px; border-bottom: 1px solid var(--border); }
+  .brand { display: flex; align-items: center; gap: 10px; font-weight: 600; font-size: 15px; }
+  .brand .logo { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 8px; background: var(--primary); color: var(--primary-foreground); font-size: 14px; }
+  .brand .grow { flex: 1; }
+  .field-label { display: block; margin-bottom: 6px; font-size: 12px; font-weight: 500; color: var(--muted-foreground); }
+  .select, #search { width: 100%; }
+  .tabs > [role="tablist"] { width: 100%; }
+  .tabs > [role="tablist"] > [role="tab"] { flex: 1; }
+  .side-body { flex: 1; overflow-y: auto; padding: 18px 20px 24px; }
+  .panel-section + .panel-section { margin-top: 22px; }
+  .eyebrow { margin: 0 0 8px; font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted-foreground); }
+  h2.role-title { margin: 0 0 4px; font-size: 20px; line-height: 1.25; font-weight: 600; }
+  .muted { color: var(--muted-foreground); }
+  .small { font-size: 12px; line-height: 1.5; }
+
+  .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .stat { padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--radius); }
+  .stat-value { font-size: 20px; font-weight: 600; line-height: 1.2; }
+  .stat-label { font-size: 11px; color: var(--muted-foreground); }
+
+  .steps { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 6px; }
+  .step { display: flex; gap: 12px; width: 100%; padding: 10px 12px; text-align: left; font: inherit; color: inherit; background: transparent; border: 1px solid var(--border); border-radius: var(--radius); cursor: pointer; transition: background 120ms, border-color 120ms; }
+  .step:hover { background: var(--accent); }
+  .step[aria-current="true"] { border-color: var(--primary); background: var(--accent); box-shadow: 0 0 0 1px var(--primary); }
+  .step-number { flex: none; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; color: #ffffff; font-size: 12px; font-weight: 600; }
+  .step-body { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+  .step-name { font-weight: 600; font-size: 14px; }
+  .step-reason { font-size: 12px; color: var(--muted-foreground); }
+  .step-course { font-size: 12px; }
+  .step-course::before { content: "Covered by: "; color: var(--muted-foreground); }
+  .step-course.none::before { content: ""; }
+  .step-course.none { color: var(--muted-foreground); font-style: italic; }
+  /* Basecoat's reset removes list markers. */
+  .tips { margin: 0; padding-left: 18px; font-size: 13px; line-height: 1.6; list-style: disc; }
+
+  .filters { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 4px; }
+  .filter { display: flex; align-items: center; gap: 10px; width: 100%; padding: 7px 10px; font: inherit; font-size: 14px; color: inherit; background: transparent; border: 1px solid transparent; border-radius: var(--radius); cursor: pointer; }
+  .filter:hover { background: var(--accent); }
+  .filter[aria-pressed="false"] { opacity: 0.45; }
+  .filter .count { margin-left: auto; font-size: 12px; color: var(--muted-foreground); font-variant-numeric: tabular-nums; }
+  .dot { flex: none; display: inline-block; width: 10px; height: 10px; border-radius: 50%; }
+  .ring { flex: none; display: inline-block; width: 10px; height: 10px; border-radius: 50%; border: 3px solid; }
+  .path-ring { border-color: var(--graph-text); }
+  .known-ring { border-color: var(--graph-known); }
+  .selected-ring { border-color: var(--graph-selected); }
+
+  .main { position: relative; min-width: 0; }
+  .view { position: absolute; inset: 0; }
+  /* G6 sets the position of its container inline, so the size comes from width and height. */
+  .graph-host { width: 100%; height: 100%; }
+  .hint-bar { position: absolute; left: 16px; bottom: 14px; padding: 6px 10px; border-radius: 999px; font-size: 12px; color: var(--muted-foreground); background: var(--background); border: 1px solid var(--border); pointer-events: none; }
+  .details { position: absolute; top: 16px; right: 16px; bottom: 16px; width: 320px; overflow-y: auto; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.12); }
+  .details header { position: relative; padding-right: 40px; }
+  .details .close { position: absolute; top: -4px; right: 12px; }
+  .details .eyebrow + .facts + .eyebrow { margin-top: 16px; }
+  .facts { margin: 0; padding: 0; list-style: none; font-size: 13px; }
+  .facts li { display: flex; justify-content: space-between; gap: 12px; padding: 7px 0; border-bottom: 1px solid var(--border); }
+  .facts li:last-child { border-bottom: 0; }
+  .facts .key { color: var(--muted-foreground); }
+  .relationships li { display: block; }
+  .relationships .relation { display: block; font-size: 11px; color: var(--muted-foreground); }
+  .linkish { padding: 0; font: inherit; font-weight: 500; color: inherit; background: none; border: 0; cursor: pointer; text-align: left; text-decoration: underline; text-decoration-color: var(--border); text-underline-offset: 3px; }
+  .linkish:hover { text-decoration-color: currentColor; }
+  /* G6 puts its tooltip outside the page's font settings. */
+  .tip { font-family: var(--font-sans); font-size: 12px; line-height: 1.4; }
+  .tip strong { display: block; font-size: 13px; }
+
+  .insights { overflow-y: auto; padding: 24px; }
+  .insights-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(380px, 1fr)); align-items: start; gap: 16px; max-width: 1200px; }
+  .kpis { display: grid; grid-template-columns: repeat(6, 1fr); gap: 12px; max-width: 1200px; margin-bottom: 8px; }
+  .relationship-types { max-width: 1200px; margin: 0 0 16px; }
+  .kpi { padding: 14px 16px; }
+  .bars { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 8px; }
+  .difficulty-bars { margin-top: 14px; }
+  /* Fixed outer columns, so that every track in a card starts and ends at the same place. */
+  .bar-row { display: grid; grid-template-columns: minmax(0, 210px) 1fr 76px; align-items: center; gap: 10px; font-size: 13px; }
+  .bar-label { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .bar-track { height: 8px; border-radius: 999px; background: var(--muted); overflow: hidden; }
+  .bar-fill { height: 100%; border-radius: 999px; }
+  .bar-value { white-space: nowrap; text-align: right; font-size: 12px; color: var(--muted-foreground); font-variant-numeric: tabular-nums; }
+  /* A fixed layout gives the three economy columns the same width, whatever the labels say. */
+  .matrix { width: 100%; table-layout: fixed; border-collapse: separate; border-spacing: 6px; font-size: 13px; }
+  .matrix th { font-weight: 500; color: var(--muted-foreground); text-align: center; }
+  .matrix th:first-child { width: 104px; }
+  .matrix-corner span { display: block; font-size: 11px; line-height: 1.4; text-align: left; }
+  .matrix th[scope="row"] { text-align: left; }
+  .matrix td { height: 52px; text-align: center; border-radius: 8px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  /* Basecoat owns the class name "empty", so a zero cell takes another. */
+  .matrix td.zero-cell { color: var(--muted-foreground); font-weight: 400; border: 1px dashed var(--border); }
+  .stack { display: flex; height: 14px; border-radius: 999px; overflow: hidden; margin-bottom: 10px; }
+  .legend-row { display: flex; flex-wrap: wrap; gap: 14px; font-size: 12px; }
+  .legend-row span { display: inline-flex; align-items: center; gap: 6px; }
+  .legend-row .swatch { flex: none; width: 14px; height: 10px; border-radius: 3px; }
+  .line { flex: none; width: 18px; border-top: 2px solid var(--graph-edge); }
+  .line.dashed { border-top-style: dashed; }
+  .line.dotted { border-top-style: dotted; }
+  .line.strong { border-top-color: var(--graph-edge-strong); }
+  .legend-note { margin: 10px 0 0; }
+  .relationships .note { display: block; font-size: 11px; font-style: italic; color: var(--muted-foreground); }
+  #demand-legend { margin-top: 12px; }
+
+  @media (max-width: 900px) {
+    body { overflow: auto; }
+    .app { grid-template-columns: 1fr; grid-template-rows: auto auto; height: auto; }
+    .side-panel { border-right: 0; border-bottom: 1px solid var(--border); }
+    /* The graphs fill a box of their own; the insights take the height of their content. */
+    .main { min-height: 70vh; }
+    .insights { position: static; overflow: visible; }
+    .kpis { grid-template-columns: repeat(3, 1fr); }
+    /* The card takes the lower part, so the focused node stays in sight above it. */
+    .details { top: auto; left: 16px; width: auto; max-height: 45%; }
+  }
+</style>
+<script>
+  // The theme applies before the body draws, so a dark theme never flashes light first.
+  (function () {
+    let choice = null;
+    try {
+      choice = window.localStorage.getItem("skillgraph-theme");
+    } catch (error) {
+      // Without storage, the system's theme applies.
+    }
+
+    const isDark = choice ? choice === "dark" : window.matchMedia("(prefers-color-scheme: dark)").matches;
+    document.documentElement.classList.toggle("dark", isDark);
+  })();
+</script>
+</head>
+<body>
+<div class="app">
+  <aside class="side-panel">
+    <div class="side-header">
+      <div class="brand">
+        <span class="logo" aria-hidden="true">◆</span>
+        <span class="grow">Skill graph explorer</span>
+        <button type="button" id="theme" class="btn" data-variant="ghost" data-size="icon-sm" aria-label="Dark theme" aria-pressed="false">◐</button>
+      </div>
+      <div id="learner-field" hidden>
+        <label for="learner" class="field-label">Learner</label>
+        <select id="learner" class="select"></select>
+      </div>
+      <div class="tabs">
+        <nav role="tablist" aria-orientation="horizontal">
+          <button type="button" role="tab" id="roadmap-tab" aria-controls="roadmap-side" aria-selected="false">Roadmap</button>
+          <button type="button" role="tab" id="explorer-tab" aria-controls="explorer-side" aria-selected="false">Graph</button>
+          <button type="button" role="tab" id="insights-tab" aria-controls="insights-side" aria-selected="false">Insights</button>
+        </nav>
+      </div>
+    </div>
+
+    <div class="side-body scrollbar">
+      <div id="roadmap-side" role="tabpanel" aria-labelledby="roadmap-tab" hidden>
+        <section class="panel-section">
+          <h2 id="role-title" class="role-title"></h2>
+          <p id="known" class="muted small"></p>
+        </section>
+        <section class="panel-section stats">
+          <div class="stat"><div id="stat-steps" class="stat-value"></div><div class="stat-label">steps</div></div>
+          <div class="stat"><div id="stat-courses" class="stat-value"></div><div class="stat-label">courses</div></div>
+          <div class="stat"><div id="stat-hours" class="stat-value"></div><div class="stat-label">hours in total</div></div>
+        </section>
+        <section class="panel-section">
+          <p class="eyebrow">Steps, in order</p>
+          <ol id="steps" class="steps"></ol>
+          <p id="no-steps" class="muted small" hidden>The learner already has every skill that this role requires.</p>
+        </section>
+        <section id="suggestions-section" class="panel-section" hidden>
+          <p class="eyebrow">Soft prerequisites to consider</p>
+          <ul id="suggestions" class="tips"></ul>
+          <p class="muted small">They are not steps, and the plan picks no course for them.</p>
+        </section>
+        <section id="plan-section" class="panel-section">
+          <p id="plan-notes" class="muted small"></p>
+        </section>
+        <section class="panel-section">
+          <p class="eyebrow">In the graph</p>
+          <div id="roadmap-legend" class="legend-row"></div>
+          <p id="roadmap-legend-note" class="muted small legend-note">The columns follow the links, not the order; the step numbers give the order to learn.</p>
+        </section>
+      </div>
+
+      <div id="explorer-side" role="tabpanel" aria-labelledby="explorer-tab" hidden>
+        <section class="panel-section">
+          <label for="search" class="field-label">Find a node</label>
+          <input id="search" class="input" type="search" list="names" placeholder="Role, skill, course, track or sector">
+          <datalist id="names"></datalist>
+        </section>
+        <section class="panel-section">
+          <p class="eyebrow">Show</p>
+          <ul id="filters" class="filters"></ul>
+        </section>
+        <section id="explorer-path-legend" class="panel-section" hidden>
+          <p class="eyebrow">For the selected learner</p>
+          <div class="legend-row">
+            <span><i class="ring path-ring"></i>in the learner's plan: a step, a course or the target role</span>
+            <span><i class="ring known-ring"></i>a skill that the learner has</span>
+            <span><i class="line strong"></i>a relationship inside the plan</span>
+          </div>
+          <p class="muted small legend-note">A number before a name gives the step order.</p>
+        </section>
+        <section class="panel-section">
+          <p class="eyebrow">Marks</p>
+          <div class="legend-row">
+            <span><i class="ring selected-ring"></i>the node that you selected</span>
+            <span><i class="line"></i>a relationship; the arrow points as the details read, such as a skill to a role that requires it</span>
+            <span><i class="line dashed"></i>a soft prerequisite</span>
+          </div>
+        </section>
+        <section class="panel-section">
+          <ul class="tips">
+            <li>Click a node to see its neighbours and details.</li>
+            <li>Click the background to clear the selection.</li>
+            <li>Drag the background to pan, or a node to move it; scroll to zoom; press <kbd class="kbd">/</kbd> to search.</li>
+          </ul>
+        </section>
+      </div>
+
+      <div id="insights-side" role="tabpanel" aria-labelledby="insights-tab" hidden>
+        <section class="panel-section">
+          <p class="eyebrow">About these metrics</p>
+          <ul class="tips">
+            <li><strong>Demand</strong> counts the roles that require each skill.</li>
+            <li><strong>Economies</strong> count how often a role requires a skill, by the economy of each. A cell off the diagonal counts requirements that cross economies.</li>
+            <li><strong>Transferability</strong> is the label that the dataset gives each skill.</li>
+            <li>Click a skill name under Most demanded skills to see it in the Graph tab.</li>
+          </ul>
+        </section>
+      </div>
+    </div>
+  </aside>
+
+  <main class="main">
+    <div id="roadmap-view" class="view" hidden>
+      <div id="path-graph" class="graph-host"></div>
+      <div id="roadmap-hint" class="hint-bar">Click a step or a node to trace its links</div>
+    </div>
+    <div id="explorer-view" class="view" hidden>
+      <div id="whole-graph" class="graph-host"></div>
+    </div>
+    <div id="insights-view" class="view insights scrollbar" hidden>
+      <div id="kpis" class="kpis"></div>
+      <p id="relationship-types" class="muted small relationship-types"></p>
+      <div class="insights-grid">
+        <div class="card"><header><h2>Most demanded skills</h2><p>The skills that the most roles require. Skills with the same count all show, in name order. The colour is the economy of the skill.</p></header><section><ul id="demand" class="bars"></ul><div id="demand-legend" class="legend-row"></div></section></div>
+        <div class="card"><header><h2>Role requirements across economies</h2><p>Each cell counts how often a role of the column's economy requires a skill of the row's economy. A darker cell holds more requirements.</p></header><section><table id="economies" class="matrix"></table></section></div>
+        <div class="card"><header><h2>Transferability labels</h2><p>How the dataset labels the transferability of its skills. The dataset does not say how it set the labels, and they follow the number of roles that require each skill only loosely.</p></header><section><div id="transferability"></div></section></div>
+        <div class="card"><header><h2>Course catalogue</h2><p>The courses with their length and funding, and their share at each difficulty.</p></header><section><div id="courses"></div></section></div>
+      </div>
+    </div>
+
+    <aside id="details" class="card details" hidden>
+      <header>
+        <button type="button" id="close" class="btn close" data-variant="ghost" data-size="icon-sm" aria-label="Close">
+          <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
+        </button>
+        <h2 id="details-name"></h2>
+        <p><span id="details-kind" class="badge" data-variant="secondary"></span></p>
+      </header>
+      <section>
+        <p class="eyebrow">Attributes</p>
+        <ul id="details-attributes" class="facts"></ul>
+        <p class="eyebrow">Relationships</p>
+        <ul id="details-relationships" class="facts relationships"></ul>
+      </section>
+    </aside>
+  </main>
+</div>
+
+<script>
+  const data = $data;
+  const { Graph } = G6;
+
+  const kindColours = { Sector: "#e11d48", Track: "#64748b", Role: "#7c3aed", Skill: "#2563eb", Course: "#b45309" };
+  const kindSizes = { Sector: 30, Track: 22, Role: 20, Skill: 12, Course: 9 };
+  // Every fill that carries a white label passes the WCAG AA contrast of 4.5 to 1.
+  const groupColours = {
+    required_step: "#2563eb", prerequisite_step: "#0f766e", role: "#7c3aed", course: "#b45309", suggestion: "#52525b",
+  };
+  const edgeColours = { requires: "#7c3aed", hard: "#2563eb", soft: "#71717a", teaches: "#b45309" };
+  const edgeDashes = { requires: 0, hard: 0, soft: [5, 5], teaches: [2, 4] };
+  const economyColours = { Digital: "#2563eb", Care: "#db2777", Green: "#16a34a" };
+  // Shades of one hue, because a label is not good or bad; the darkest is the highest.
+  const levelColours = { High: "#1e3a8a", Medium: "#3b82f6", Low: "#93c5fd" };
+  const matrixColour = "#4338ca";
+  // A kind, an economy or a level that the colours above do not name.
+  const otherColour = "#a1a1aa";
+  // Only the large kinds carry labels in the overview; a selection shows the rest.
+  const overviewKinds = new Set(["Sector"]);
+
+  // Readable names for the stored properties; any other key shows as it is stored.
+  const attributeNames = {
+    description: "Description",
+    difficulty: "Difficulty",
+    duration_hours: "Duration",
+    economy: "Economy",
+    is_sdfe_priority: "SDFE priority",
+    is_sfc_funded: "SFC-funded",
+    provider: "Provider",
+    seniority: "Seniority",
+    transferability: "Transferability",
+  };
+  // The acronyms in the names above, spelt out in a tooltip.
+  const attributeTitles = {
+    is_sdfe_priority: "A priority skill of the Skills Demand for the Future Economy report",
+    is_sfc_funded: "SkillsFuture Credit can pay for the course",
+  };
+  // Each relationship type in plain words, for the count of relationships by type.
+  const relationshipTypeNames = {
+    REQUIRED_BY: "a role requires a skill",
+    CONTAINS: "a track contains a skill",
+    TEACHES: "a course teaches a skill",
+    PREREQUISITE_OF: "a prerequisite",
+    IN_SECTOR: "a role is in a sector",
+    HAS: "a sector has a track",
+    IN_TRACK: "a role is in a track",
+  };
+  // Each relationship type as its start node says it, then as its end node says it.
+  const relationshipPhrases = {
+    HAS: ["has the track", "is in the sector"],
+    CONTAINS: ["contains the skill", "is in the track"],
+    REQUIRED_BY: ["is required by", "requires"],
+    PREREQUISITE_OF: ["is a {strength}prerequisite of", "has the {strength}prerequisite"],
+    TEACHES: ["teaches", "is taught by"],
+    IN_SECTOR: ["is in the sector", "has the role"],
+    IN_TRACK: ["is in the track", "has the role"],
+  };
+  // A node of a kind that the sizes above do not name.
+  const otherSize = 10;
+  // Below this width, in pixels, the path graph runs from top to bottom.
+  const narrowGraphWidth = 600;
+
+  const views = ["roadmap", "explorer", "insights"];
+  const nodesById = new Map(data.nodes.map(function (node) { return [node.id, node]; }));
+  // G6 names the ends of an edge its source and target.
+  const wholeEdges = data.relationships.map(function (relationship, index) {
+    return {
+      id: "relationship-" + index,
+      source: relationship.start_id,
+      target: relationship.end_id,
+      data: { index: index, isSoft: relationship.properties.strength === "soft" },
+    };
+  });
+  const kindsToHide = new Set();
+  const state = {
+    view: null, path: null, pathGraph: null, traceId: null,
+    // The whole graph draws inside the task queue, so the flag says that it exists or will.
+    hasWholeGraph: false, wholeGraph: null, wholeReady: Promise.resolve(), focusId: null,
+  };
+
+  function getElement(id) { return document.getElementById(id); }
+
+  function buildElement(tag, className, text) {
+    const node = document.createElement(tag);
+    if (className) {
+      node.className = className;
+    }
+    if (text !== undefined) {
+      node.textContent = text;
+    }
+    return node;
+  }
+
+  function toReadable(text) { return String(text).replaceAll("_", " "); }
+
+  function getGraphColour(name) {
+    return getComputedStyle(document.documentElement).getPropertyValue("--graph-" + name).trim();
+  }
+
+  function showThemeState() {
+    const isDark = document.documentElement.classList.contains("dark");
+    getElement("theme").setAttribute("aria-pressed", String(isDark));
+    getElement("theme").title = isDark ? "Dark theme is on" : "Dark theme is off";
+  }
+
+  function applyTheme(isDark) {
+    const root = document.documentElement;
+    root.classList.add("theme-switching");
+    root.classList.toggle("dark", isDark);
+    showThemeState();
+    // Reading a style forces the new colours to apply before the transitions come back.
+    window.getComputedStyle(root).color;
+    root.classList.remove("theme-switching");
+    try {
+      window.localStorage.setItem("skillgraph-theme", isDark ? "dark" : "light");
+    } catch (error) {
+      // The page works the same without a stored choice.
+    }
+  }
+
+  function renderRoadmapSide(path) {
+    getElement("role-title").textContent = path.title;
+    const skillNames = path.learner_skill_ids.map(function (id) { return nodesById.get(id).name; });
+    getElement("known").textContent = skillNames.length ? "The learner has " + skillNames.join(", ") : "The learner has no skills yet";
+    getElement("stat-steps").textContent = path.steps.length;
+    getElement("stat-courses").textContent = path.course_count;
+    getElement("stat-hours").textContent = path.total_hours;
+
+    const groups = new Map(path.nodes.map(function (node) { return [node.id, node.group]; }));
+    const steps = getElement("steps");
+    steps.replaceChildren();
+    path.steps.forEach(function (step, index) {
+      const item = buildElement("li");
+      item.append(buildStepButton(step, index + 1, groups.get(step.skill_id)));
+      steps.append(item);
+    });
+    getElement("no-steps").hidden = path.steps.length > 0;
+
+    const suggestions = getElement("suggestions");
+    suggestions.replaceChildren();
+    path.suggestions.forEach(function (text) { suggestions.append(buildElement("li", null, text)); });
+    getElement("suggestions-section").hidden = path.suggestions.length === 0;
+    getElement("plan-notes").textContent = path.plan_notes.join(" ");
+    getElement("plan-section").hidden = path.steps.length === 0;
+    getElement("roadmap-hint").hidden = path.steps.length === 0;
+    getElement("roadmap-legend-note").hidden = path.steps.length === 0;
+    renderRoadmapLegend(path);
+  }
+
+  // The legend reads the same colours and dashes that the path graph draws with, and names
+  // only what the learner's path holds.
+  function renderRoadmapLegend(path) {
+    const groupNames = {
+      required_step: "a step that the role requires",
+      prerequisite_step: "a hard prerequisite that the role does not require",
+      course: "a course of the plan",
+      role: "the target role",
+      suggestion: "a soft prerequisite that the learner lacks; not a step",
+    };
+    const edgeNames = {
+      requires: "is required by the role",
+      hard: "is a hard prerequisite of",
+      soft: "is a soft prerequisite of",
+      teaches: "teaches",
+    };
+    const lineStyles = { requires: "solid", hard: "solid", soft: "dashed", teaches: "dotted" };
+    const nodeGroups = new Set(path.nodes.map(function (node) { return node.group; }));
+    const edgeGroups = new Set(path.edges.map(function (edge) { return edge.group; }));
+    const legend = getElement("roadmap-legend");
+    legend.replaceChildren();
+    Object.keys(groupNames).filter(function (group) { return nodeGroups.has(group); }).forEach(function (group) {
+      const swatch = buildElement("i", "swatch");
+      swatch.style.background = groupColours[group];
+      const key = buildElement("span");
+      key.append(swatch, groupNames[group]);
+      legend.append(key);
+    });
+    Object.keys(edgeNames).filter(function (group) { return edgeGroups.has(group); }).forEach(function (group) {
+      const line = buildElement("i", "line");
+      line.style.borderTopColor = edgeColours[group];
+      line.style.borderTopStyle = lineStyles[group];
+      const key = buildElement("span");
+      key.append(line, edgeNames[group]);
+      legend.append(key);
+    });
+  }
+
+  function buildStepButton(step, number, group) {
+    const badge = buildElement("span", "step-number", String(number));
+    badge.style.background = groupColours[group];
+
+    const body = buildElement("span", "step-body");
+    body.append(buildElement("span", "step-name", step.name));
+    body.append(buildElement("span", "step-reason", step.reasons.join(" · ")));
+    step.courses.forEach(function (course) { body.append(buildElement("span", "step-course", course)); });
+    if (!step.courses.length) {
+      body.append(buildElement("span", "step-course none", "No course in the catalogue teaches it"));
+    }
+
+    const button = buildElement("button", "step");
+    button.type = "button";
+    button.dataset.id = step.skill_id;
+    button.append(badge, body);
+    button.addEventListener("click", function () { selectPathNode(step.skill_id); });
+    return button;
+  }
+
+  function drawPathGraph(path) {
+    if (state.pathGraph) {
+      state.pathGraph.destroy();
+    }
+    // A narrow container draws the path from top to bottom, so that the labels keep a readable size.
+    const isTall = getElement("path-graph").clientWidth < narrowGraphWidth;
+    const verticalPorts = [{ placement: "top" }, { placement: "bottom" }];
+    const horizontalPorts = [{ placement: "left" }, { placement: "right" }];
+    // A faded node keeps more of its colour on a dark surface, where it would almost vanish.
+    const fadedOpacity = document.documentElement.classList.contains("dark") ? 0.4 : 0.3;
+    const graph = new Graph({
+      container: "path-graph",
+      autoFit: "view",
+      // A short path, such as the role alone, would otherwise fill the whole view. On a narrow
+      // screen the graph keeps readable labels and may run past the edges, for the learner to pan.
+      zoomRange: [isTall ? 0.6 : 0.2, 1.5],
+      padding: [48, 48, 64, 48],
+      animation: false,
+      data: {
+        nodes: path.nodes.map(function (node) { return { id: node.id, data: { label: node.label, group: node.group } }; }),
+        edges: buildPathEdges(path),
+      },
+      node: {
+        type: "rect",
+        style: {
+          size: [184, 52],
+          radius: 10,
+          fill: function (datum) { return groupColours[datum.data.group]; },
+          lineWidth: 0,
+          shadowColor: "rgba(0, 0, 0, 0.18)",
+          shadowBlur: 12,
+          shadowOffsetY: 4,
+          opacity: 1,
+          port: true,
+          ports: isTall ? verticalPorts : horizontalPorts,
+          labelText: function (datum) { return datum.data.label; },
+          labelPlacement: "center",
+          labelFill: "#ffffff",
+          labelFontSize: 13,
+          labelFontWeight: 500,
+          labelWordWrap: true,
+          labelMaxWidth: 164,
+          labelMaxLines: 2,
+          cursor: "pointer",
+        },
+        state: {
+          selected: { lineWidth: 3, stroke: getGraphColour("text") },
+          // G6's own inactive state turns the label black and fades each part again, so only
+          // the node's opacity fades here.
+          inactive: {
+            opacity: fadedOpacity, fillOpacity: 1, strokeOpacity: 1, labelFill: "#ffffff", labelFillOpacity: 1,
+          },
+        },
+      },
+      edge: {
+        type: isTall ? "cubic-vertical" : "cubic-horizontal",
+        style: {
+          stroke: function (datum) { return edgeColours[datum.data.group]; },
+          lineWidth: 1.5,
+          lineDash: function (datum) { return edgeDashes[datum.data.group]; },
+          endArrow: true,
+          opacity: 1,
+        },
+        state: { active: { lineWidth: 3 }, inactive: { opacity: 0.15 } },
+      },
+      layout: { type: "antv-dagre", rankdir: isTall ? "TB" : "LR", nodesep: 18, ranksep: 56 },
+      behaviors: ["drag-canvas", "zoom-canvas"],
+    });
+    graph.on("node:click", function (event) { selectPathNode(event.target.id); });
+    onBackgroundClick(graph, clearPathSelection);
+    state.pathGraph = graph;
+    // A redraw, such as on a theme switch, keeps the traced step.
+    graph.render().then(function () {
+      removeCanvasesFromTabOrder("path-graph");
+      if (state.traceId !== null) {
+        selectPathNode(state.traceId);
+      }
+    });
+  }
+
+  function buildPathEdges(path) {
+    return path.edges.map(function (edge, index) {
+      return { id: "edge-" + index, source: edge.start_id, target: edge.end_id, data: { group: edge.group } };
+    });
+  }
+
+  // A traced node keeps its edges and the nodes at their other ends; everything else fades.
+  function buildTraceStates(nodeIds, edges, nodeId, neighbourStates) {
+    const neighbourIds = new Set([nodeId]);
+    const states = {};
+    edges.forEach(function (edge) {
+      const isIncident = edge.source === nodeId || edge.target === nodeId;
+      if (isIncident) {
+        neighbourIds.add(edge.source);
+        neighbourIds.add(edge.target);
+      }
+
+      states[edge.id] = isIncident ? ["active"] : ["inactive"];
+    });
+    nodeIds.forEach(function (id) {
+      states[id] = neighbourIds.has(id) ? neighbourStates : ["inactive"];
+    });
+    states[nodeId] = ["selected"];
+    return states;
+  }
+
+  function selectPathNode(nodeId) {
+    state.traceId = nodeId;
+    const nodeIds = state.path.nodes.map(function (node) { return node.id; });
+    const states = buildTraceStates(nodeIds, buildPathEdges(state.path), nodeId, []);
+    state.pathGraph.setElementState(states);
+
+    document.querySelectorAll(".step").forEach(function (button) {
+      const isCurrent = button.dataset.id === nodeId;
+      button.setAttribute("aria-current", String(isCurrent));
+      if (isCurrent) {
+        button.scrollIntoView({ block: "nearest", behavior: "smooth" });
+      }
+    });
+  }
+
+  function clearPathSelection() {
+    state.traceId = null;
+    const states = {};
+    state.path.nodes.forEach(function (node) { states[node.id] = []; });
+    buildPathEdges(state.path).forEach(function (edge) { states[edge.id] = []; });
+    state.pathGraph.setElementState(states);
+    document.querySelectorAll(".step").forEach(function (button) { button.setAttribute("aria-current", "false"); });
+  }
+
+  // Every change to the whole graph waits for the one before it, so a later state never comes
+  // first. A step reads the graph when it runs, because a theme switch replaces the graph.
+  function queueGraphTask(step) {
+    state.wholeReady = state.wholeReady.then(step).catch(function (error) { console.error(error); });
+  }
+
+  function drawWholeGraph() {
+    state.hasWholeGraph = true;
+    queueGraphTask(function () {
+      if (state.wholeGraph) {
+        state.wholeGraph.destroy();
+      }
+      state.wholeGraph = buildWholeGraph();
+      // The force layout keeps moving the nodes after the first fit, so the view fits again at
+      // the end; a redraw with a focused node, such as on a theme switch, keeps the focus view.
+      return state.wholeGraph.render()
+        .then(function () { return state.wholeGraph.fitView(); })
+        .then(function () { removeCanvasesFromTabOrder("whole-graph"); })
+        .then(applyFilters)
+        .then(refreshStates)
+        .then(function () { return state.focusId === null ? undefined : zoomToFocus(); });
+    });
+  }
+
+  function hideTooltip() {
+    const tooltip = state.wholeGraph && state.wholeGraph.getPluginInstance("tooltip");
+    if (tooltip) {
+      tooltip.hide();
+    }
+  }
+
+  // G6 reports a click on the background when a drag to pan ends, so a click counts only when
+  // the pointer moved less than this many pixels since it went down.
+  const dragThreshold = 4;
+
+  function onBackgroundClick(graph, handler) {
+    let start = null;
+    // G6 reuses the point object for later events, so the start keeps a copy.
+    graph.on("canvas:pointerdown", function (event) { start = { x: event.client.x, y: event.client.y }; });
+    graph.on("canvas:click", function (event) {
+      const distance = start ? Math.hypot(event.client.x - start.x, event.client.y - start.y) : 0;
+      if (distance < dragThreshold) {
+        handler();
+      }
+    });
+  }
+
+  // G6 puts each canvas first in the Tab order, before the page's own controls.
+  function removeCanvasesFromTabOrder(hostId) {
+    getElement(hostId).querySelectorAll("canvas").forEach(function (canvas) {
+      canvas.setAttribute("tabindex", "-1");
+    });
+  }
+
+  function buildWholeGraph() {
+    const labelFill = getGraphColour("text");
+    const graph = new Graph({
+      container: "whole-graph",
+      autoFit: "view",
+      padding: 48,
+      animation: false,
+      data: { nodes: buildNodeData(), edges: wholeEdges },
+      node: {
+        style: {
+          size: function (datum) { return kindSizes[datum.data.kind] || otherSize; },
+          fill: function (datum) { return kindColours[datum.data.kind] || otherColour; },
+          stroke: getGraphColour("node-stroke"),
+          lineWidth: 1.5,
+          label: function (datum) { return overviewKinds.has(datum.data.kind); },
+          labelText: function (datum) { return datum.data.name; },
+          labelFill: labelFill,
+          labelFontSize: 11,
+          labelPlacement: "bottom",
+          labelBackground: true,
+          labelBackgroundFill: getGraphColour("label-background"),
+          labelBackgroundOpacity: 0.85,
+          cursor: "pointer",
+          opacity: 1,
+        },
+        state: {
+          selected: {
+            label: true, labelFontWeight: 600, labelFontSize: 13, stroke: getGraphColour("selected"), lineWidth: 4,
+          },
+          active: { label: true },
+          path: { label: true, labelFontWeight: 600, stroke: labelFill, lineWidth: 3 },
+          known: { label: true, stroke: getGraphColour("known"), lineWidth: 4 },
+          inactive: { opacity: 0.12, label: false },
+        },
+      },
+      edge: {
+        style: {
+          stroke: getGraphColour("edge"),
+          lineWidth: 1,
+          endArrow: true,
+          endArrowSize: 6,
+          lineDash: function (datum) { return datum.data.isSoft ? [4, 4] : 0; },
+          opacity: 1,
+        },
+        state: {
+          active: { stroke: getGraphColour("edge-strong"), lineWidth: 1.5 },
+          path: { stroke: getGraphColour("edge-strong"), lineWidth: 1.5 },
+          inactive: { opacity: 0.06 },
+        },
+      },
+      layout: {
+        type: "force",
+        linkDistance: 60,
+        nodeStrength: 600,
+        gravity: 40,
+        preventOverlap: true,
+        // Each node keeps a margin around it, so that labels have room.
+        nodeSize: function (datum) { return (kindSizes[datum.data.kind] || otherSize) + 40; },
+      },
+      behaviors: ["drag-canvas", "zoom-canvas", "drag-element"],
+      plugins: [{
+        type: "tooltip", key: "tooltip", getContent: function (event, items) { return buildTip(event, items[0]); },
+      }],
+    });
+    graph.on("node:click", function (event) { focusNode(event.target.id); });
+    onBackgroundClick(graph, clearFocus);
+    // G6 leaves its tooltip up when a zoom or a focus moves the view under a still pointer.
+    graph.on("aftertransform", hideTooltip);
+    return graph;
+  }
+
+  function buildTip(event, item) {
+    const tip = buildElement("div", "tip");
+    if (event.targetType === "node") {
+      tip.append(buildElement("strong", null, nodesById.get(item.id).name), buildElement("span", null, item.data.kind));
+    } else {
+      const relationship = data.relationships[item.data.index];
+      const sentence = [
+        nodesById.get(item.source).name,
+        describeRelationship(relationship, true),
+        nodesById.get(item.target).name,
+      ].join(" ");
+      tip.append(buildElement("strong", null, sentence));
+    }
+    return tip;
+  }
+
+  function renderFilters() {
+    const filters = getElement("filters");
+    filters.replaceChildren();
+    data.insights.kind_counts.forEach(function (kindCount) {
+      const kind = kindCount.label;
+      const button = buildElement("button", "filter");
+      button.type = "button";
+      button.setAttribute("aria-pressed", String(!kindsToHide.has(kind)));
+      const dot = buildElement("i", "dot");
+      dot.style.background = kindColours[kind] || otherColour;
+      const count = buildElement("span", "count", String(kindCount.item_count));
+      button.append(dot, buildElement("span", null, kind + "s"), count);
+      button.addEventListener("click", function () {
+        const isHidden = kindsToHide.has(kind);
+        if (isHidden) {
+          kindsToHide.delete(kind);
+        } else {
+          kindsToHide.add(kind);
+        }
+
+        button.setAttribute("aria-pressed", String(isHidden));
+        // The details card never stays open for a node that the filter hides.
+        if (!isHidden && state.focusId !== null && nodesById.get(state.focusId).kind === kind) {
+          clearFocus();
+        }
+
+        queueGraphTask(applyFilters);
+      });
+      const item = buildElement("li");
+      item.append(button);
+      filters.append(item);
+    });
+  }
+
+  function applyFilters() {
+    const graph = state.wholeGraph;
+    const idsToHide = [];
+    const idsToShow = [];
+    data.nodes.forEach(function (node) {
+      if (kindsToHide.has(node.kind)) {
+        idsToHide.push(node.id);
+      } else {
+        idsToShow.push(node.id);
+      }
+    });
+    const nodeIdsToHide = new Set(idsToHide);
+    wholeEdges.forEach(function (edge) {
+      if (nodeIdsToHide.has(edge.source) || nodeIdsToHide.has(edge.target)) {
+        idsToHide.push(edge.id);
+      } else {
+        idsToShow.push(edge.id);
+      }
+    });
+
+    const visibilityUpdate = graph.showElement(idsToShow);
+    if (!idsToHide.length) {
+      return visibilityUpdate;
+    }
+    return visibilityUpdate.then(function () { return graph.hideElement(idsToHide); });
+  }
+
+  // A node on the learner's path takes its step label, such as "2. Machine Learning".
+  function buildNodeData() {
+    const labels = new Map(state.path ? state.path.nodes.map(function (node) { return [node.id, node.label]; }) : []);
+    return data.nodes.map(function (node) {
+      return { id: node.id, data: { name: labels.get(node.id) || node.name, kind: node.kind } };
+    });
+  }
+
+  function buildLearnerStates() {
+    // A suggestion is not a step, so it takes no plan mark.
+    const planNodes = state.path ? state.path.nodes.filter(function (node) { return node.group !== "suggestion"; }) : [];
+    const pathIds = new Set(planNodes.map(function (node) { return node.id; }));
+    const learnerSkillIds = new Set(state.path ? state.path.learner_skill_ids : []);
+    const states = {};
+    data.nodes.forEach(function (node) {
+      let nodeStates = [];
+      if (learnerSkillIds.has(node.id)) {
+        nodeStates = ["known"];
+      } else if (pathIds.has(node.id)) {
+        nodeStates = ["path"];
+      }
+      states[node.id] = nodeStates;
+    });
+    wholeEdges.forEach(function (edge) {
+      const isOnPath = pathIds.has(edge.source) && pathIds.has(edge.target);
+      states[edge.id] = isOnPath ? ["path"] : [];
+    });
+    return states;
+  }
+
+  function refreshStates() {
+    const states = buildLearnerStates();
+    if (state.focusId !== null) {
+      const nodeIds = data.nodes.map(function (node) { return node.id; });
+      const focusStates = buildTraceStates(nodeIds, wholeEdges, state.focusId, ["active"]);
+      // A focused node and its neighbours keep the learner's marks; a later state wins, so the
+      // selection comes after them. Edges and faded nodes take the focus states alone.
+      Object.keys(focusStates).forEach(function (id) {
+        const isFaded = focusStates[id].includes("inactive");
+        if (nodesById.has(id) && !isFaded) {
+          states[id] = states[id].concat(focusStates[id]);
+        } else {
+          states[id] = focusStates[id];
+        }
+      });
+    }
+
+    return state.wholeGraph.setElementState(states);
+  }
+
+  function showLearnerOnGraph() {
+    getElement("explorer-path-legend").hidden = state.path === null;
+    if (!state.hasWholeGraph) {
+      return;
+    }
+
+    queueGraphTask(function () {
+      state.wholeGraph.updateNodeData(buildNodeData());
+      return state.wholeGraph.draw().then(refreshStates);
+    });
+  }
+
+  function focusNode(nodeId) {
+    if (state.view !== "explorer") {
+      showView("explorer");
+    }
+    const node = nodesById.get(nodeId);
+    if (kindsToHide.has(node.kind)) {
+      kindsToHide.delete(node.kind);
+      renderFilters();
+    }
+
+    state.focusId = nodeId;
+    showDetails(node);
+    queueGraphTask(function () { return applyFilters().then(refreshStates).then(zoomToFocus); });
+  }
+
+  // The details card covers the right side of a wide screen and the lower part of a narrow
+  // one, so the focused node moves away from it.
+  function zoomToFocus() {
+    const graph = state.wholeGraph;
+    hideTooltip();
+    const isNarrow = window.matchMedia("(max-width: 900px)").matches;
+    return graph.zoomTo(1.4)
+      .then(function () { return graph.focusElement(state.focusId); })
+      .then(function () {
+        if (isNarrow) {
+          getElement("details").scrollIntoView({ block: "nearest" });
+          const graphHeight = getElement("whole-graph").clientHeight;
+          return graph.translateBy([0, -graphHeight / 4], { duration: 300 });
+        }
+        return graph.translateBy([-170, 0], { duration: 300 });
+      });
+  }
+
+  // Only a cleared focus zooms back out, so a click on the background keeps the view that the learner set.
+  function clearFocus() {
+    if (state.focusId === null) {
+      return;
+    }
+
+    state.focusId = null;
+    getElement("details").hidden = true;
+    queueGraphTask(function () {
+      return refreshStates().then(function () {
+        return state.wholeGraph.fitView({ when: "always" }, { duration: 300 });
+      });
+    });
+  }
+
+  function showDetails(node) {
+    getElement("details").hidden = false;
+    getElement("details-name").textContent = node.name;
+    getElement("details-kind").textContent = node.kind + " · " + node.id;
+
+    const attributes = getElement("details-attributes");
+    attributes.replaceChildren();
+    Object.keys(node.properties).sort().forEach(function (key) {
+      const item = buildElement("li");
+      const value = describeAttribute(key, node.properties[key]);
+      const name = buildElement("span", "key", attributeNames[key] || toReadable(key));
+      if (attributeTitles[key]) {
+        name.title = attributeTitles[key];
+      }
+
+      item.append(name, buildElement("span", null, value));
+      attributes.append(item);
+    });
+
+    // The entries group by phrase, then go by name, so that all "requires" lines sit together.
+    const entries = [];
+    data.relationships.forEach(function (relationship) {
+      if (relationship.start_id !== node.id && relationship.end_id !== node.id) {
+        return;
+      }
+
+      const isOutgoing = relationship.start_id === node.id;
+      const otherId = isOutgoing ? relationship.end_id : relationship.start_id;
+      const phrase = describeRelationship(relationship, isOutgoing);
+      entries.push({ phrase: phrase, otherId: otherId, note: relationship.properties.note });
+    });
+    entries.sort(function (first, second) {
+      return first.phrase.localeCompare(second.phrase)
+        || nodesById.get(first.otherId).name.localeCompare(nodesById.get(second.otherId).name);
+    });
+
+    const list = getElement("details-relationships");
+    list.replaceChildren();
+    entries.forEach(function (entry) {
+      const button = buildElement("button", "linkish", nodesById.get(entry.otherId).name);
+      button.type = "button";
+      button.addEventListener("click", function () { focusNode(entry.otherId); });
+      const item = buildElement("li");
+      item.append(buildElement("span", "relation", entry.phrase), button);
+      // The source's own words, because the strength of a prerequisite comes from them.
+      if (entry.note) {
+        item.append(buildElement("span", "note", "Source note: " + entry.note));
+      }
+
+      list.append(item);
+    });
+  }
+
+  function describeAttribute(key, value) {
+    if (value === true || value === false) {
+      return value ? "Yes" : "No";
+    }
+    if (key === "duration_hours") {
+      return value + " hours";
+    }
+    return String(value);
+  }
+
+  // The phrase reads with the shown node as its subject, such as "is required by" a role.
+  function describeRelationship(relationship, isOutgoing) {
+    const phrases = relationshipPhrases[relationship.relationship_type];
+    if (!phrases) {
+      const type = toReadable(relationship.relationship_type).toLowerCase();
+      return isOutgoing ? type : type + " (incoming)";
+    }
+
+    const strength = relationship.properties.strength ? relationship.properties.strength + " " : "";
+    return (isOutgoing ? phrases[0] : phrases[1]).replace("{strength}", strength);
+  }
+
+  function renderInsights() {
+    const insights = data.insights;
+    const kpis = getElement("kpis");
+    insights.kind_counts.forEach(function (kindCount) {
+      kpis.append(buildKpi(kindCount.label + "s", kindCount.item_count));
+    });
+    const relationshipTotal = insights.relationship_counts.reduce(function (sum, typeCount) {
+      return sum + typeCount.item_count;
+    }, 0);
+    kpis.append(buildKpi("Relationships in the graph", relationshipTotal));
+    const typeCounts = insights.relationship_counts.map(function (typeCount) {
+      const name = relationshipTypeNames[typeCount.label] || toReadable(typeCount.label).toLowerCase();
+      return typeCount.item_count + " × " + name;
+    });
+    getElement("relationship-types").textContent = "Relationships by type: " + typeCounts.join(" · ");
+
+    renderDemand(insights.top_skills);
+    renderEconomies(insights.economies, insights.economy_requirements);
+    renderTransferability(insights.transferability_counts);
+    renderCourses(insights.courses);
+  }
+
+  function buildKpi(label, value) {
+    const card = buildElement("div", "card kpi");
+    card.append(buildElement("div", "stat-value", String(value)), buildElement("div", "stat-label", label));
+    return card;
+  }
+
+  function buildBar(label, value, maximum, colour, unit, onClick) {
+    const row = buildElement("li", "bar-row");
+    const name = onClick ? buildElement("button", "linkish bar-label", label) : buildElement("span", "bar-label", label);
+    if (onClick) {
+      name.type = "button";
+      name.addEventListener("click", onClick);
+    }
+    name.title = label;
+    const track = buildElement("span", "bar-track");
+    const fill = buildElement("span", "bar-fill");
+    fill.style.display = "block";
+    fill.style.width = (maximum ? (100 * value) / maximum : 0) + "%";
+    fill.style.background = colour;
+    track.append(fill);
+    row.append(name, track, buildElement("span", "bar-value", value + " " + unit));
+    return row;
+  }
+
+  function renderDemand(topSkills) {
+    const maximum = topSkills.length ? topSkills[0].role_count : 0;
+    const list = getElement("demand");
+    const economies = new Set();
+    topSkills.forEach(function (demand) {
+      const colour = economyColours[demand.economy] || otherColour;
+      const unit = demand.role_count === 1 ? "role" : "roles";
+      const showSkill = function () { focusNode(demand.skill_id); };
+      list.append(buildBar(demand.name, demand.role_count, maximum, colour, unit, showSkill));
+      economies.add(demand.economy);
+    });
+
+    const legend = getElement("demand-legend");
+    economies.forEach(function (economy) {
+      const dot = buildElement("i", "dot");
+      dot.style.background = economyColours[economy] || otherColour;
+      const key = buildElement("span");
+      key.append(dot, economy);
+      legend.append(key);
+    });
+  }
+
+  function renderEconomies(economies, economyRequirements) {
+    const counts = new Map();
+    let maximum = 0;
+    economyRequirements.forEach(function (pair) {
+      counts.set(pair.skill_economy + "→" + pair.role_economy, pair.requirement_count);
+      maximum = Math.max(maximum, pair.requirement_count);
+    });
+
+    const table = getElement("economies");
+    const head = buildElement("tr");
+    const corner = buildElement("th", "matrix-corner");
+    corner.append(buildElement("span", null, "Role economy →"), buildElement("span", null, "Skill economy ↓"));
+    head.append(corner);
+    economies.forEach(function (economy) { head.append(buildElement("th", null, economy)); });
+    table.append(head);
+    economies.forEach(function (skillEconomy) {
+      const row = buildElement("tr");
+      const label = buildElement("th", null, skillEconomy);
+      label.scope = "row";
+      row.append(label);
+      economies.forEach(function (roleEconomy) {
+        row.append(buildEconomyCell(skillEconomy, roleEconomy, counts.get(skillEconomy + "→" + roleEconomy), maximum));
+      });
+
+      table.append(row);
+    });
+  }
+
+  // One hue for every cell, so that only the darkness carries meaning: the count. A zero cell
+  // stays empty, so that it never looks like a small count.
+  function buildEconomyCell(skillEconomy, roleEconomy, value, maximum) {
+    const cell = buildElement("td", value ? null : "zero-cell", String(value));
+    const times = value === 1 ? "1 time" : value + " times";
+    cell.title = times + ", a " + roleEconomy + " role requires a " + skillEconomy + " skill";
+    if (!value) {
+      return cell;
+    }
+
+    const strength = value / maximum;
+    const share = Math.round(15 + strength * 75);
+    cell.style.background = "color-mix(in srgb, " + matrixColour + " " + share + "%, transparent)";
+    // White text reaches a contrast of 4.5 to 1 only on the darkest fills.
+    cell.style.color = strength > 0.8 ? "#ffffff" : "inherit";
+    return cell;
+  }
+
+  function renderTransferability(labelCounts) {
+    const total = labelCounts.reduce(function (sum, labelCount) { return sum + labelCount.item_count; }, 0);
+    if (total === 0) {
+      return;
+    }
+
+    const stack = buildElement("div", "stack");
+    const legend = buildElement("div", "legend-row");
+    labelCounts.forEach(function (labelCount) {
+      const colour = levelColours[labelCount.label] || otherColour;
+      const share = (100 * labelCount.item_count) / total;
+      const part = buildElement("span");
+      part.style.width = share + "%";
+      part.style.background = colour;
+      part.title = labelCount.label + ": " + labelCount.item_count;
+      stack.append(part);
+
+      const dot = buildElement("i", "dot");
+      dot.style.background = colour;
+      const key = buildElement("span");
+      key.append(dot, labelCount.label + " · " + labelCount.item_count + " (" + Math.round(share) + "%)");
+      legend.append(key);
+    });
+    getElement("transferability").append(stack, legend);
+  }
+
+  function renderCourses(summary) {
+    const facts = buildElement("ul", "facts");
+    [
+      ["Courses", String(summary.course_count)],
+      ["Median length", summary.median_hours + " hours"],
+      ["Shortest to longest", summary.shortest_hours + " to " + summary.longest_hours + " hours"],
+      ["SFC-funded", summary.sfc_funded_count + " of " + summary.course_count],
+      ["Skills that no course teaches", String(summary.skill_count_without_course)],
+    ].forEach(function (pair) {
+      const item = buildElement("li");
+      item.append(buildElement("span", "key", pair[0]), buildElement("span", null, pair[1]));
+      facts.append(item);
+    });
+
+    const bars = buildElement("ul", "bars difficulty-bars");
+    summary.difficulty_counts.forEach(function (labelCount) {
+      bars.append(buildBar(labelCount.label, labelCount.item_count, summary.course_count, kindColours.Course, "courses"));
+    });
+    getElement("courses").append(facts, bars);
+  }
+
+  // Where Enter and change both fire, the second finds the node already focused.
+  function focusSearchMatch() {
+    const nodeId = nodeIdsByOption.get(getElement("search").value);
+    if (nodeId && nodeId !== state.focusId) {
+      focusNode(nodeId);
+    }
+  }
+
+  function showView(view) {
+    state.view = view;
+    views.forEach(function (name) {
+      const isCurrent = name === view;
+      const tab = getElement(name + "-tab");
+      tab.setAttribute("aria-selected", String(isCurrent));
+      tab.tabIndex = isCurrent ? 0 : -1;
+      getElement(name + "-side").hidden = !isCurrent;
+      getElement(name + "-view").hidden = !isCurrent;
+    });
+    getElement("details").hidden = view !== "explorer" || state.focusId === null;
+    // Nothing on the insights depends on the learner.
+    getElement("learner-field").hidden = data.paths.length === 0 || view === "insights";
+
+    // A hidden container has no size, so a graph draws on its first showing, and a graph
+    // that the window resized while hidden fits its container again.
+    if (view === "roadmap" && state.pathGraph === null) {
+      drawPathGraph(state.path);
+    } else if (view === "explorer" && !state.hasWholeGraph) {
+      drawWholeGraph();
+    } else {
+      fitShownGraph();
+    }
+  }
+
+  // A focused node keeps the view that the focus set; any other view fits the whole graph.
+  function fitShownGraph() {
+    if (state.view === "roadmap" && state.pathGraph) {
+      state.pathGraph.resize();
+      state.pathGraph.fitView();
+    }
+
+    if (state.view === "explorer" && state.hasWholeGraph) {
+      queueGraphTask(function () {
+        state.wholeGraph.resize();
+        return state.focusId === null ? state.wholeGraph.fitView() : undefined;
+      });
+    }
+  }
+
+  function selectLearner(index) {
+    state.path = data.paths[index].view;
+    state.traceId = null;
+    renderRoadmapSide(state.path);
+    resetPathGraph();
+    showLearnerOnGraph();
+  }
+
+  // The shown path graph draws again now; a hidden one draws on the next showing of the roadmap.
+  function resetPathGraph() {
+    if (state.view === "roadmap") {
+      drawPathGraph(state.path);
+    } else if (state.pathGraph) {
+      state.pathGraph.destroy();
+      state.pathGraph = null;
+    }
+  }
+
+  // A theme switch redraws the shown graph; a hidden graph draws again on its next showing.
+  function redrawGraphs() {
+    resetPathGraph();
+    if (state.view === "explorer") {
+      drawWholeGraph();
+    } else if (state.hasWholeGraph) {
+      state.hasWholeGraph = false;
+      queueGraphTask(function () {
+        state.wholeGraph.destroy();
+        state.wholeGraph = null;
+      });
+    }
+  }
+
+  getElement("theme").addEventListener("click", function () {
+    applyTheme(!document.documentElement.classList.contains("dark"));
+    redrawGraphs();
+  });
+  views.forEach(function (name) {
+    getElement(name + "-tab").addEventListener("click", function () { showView(name); });
+  });
+  // The arrow keys move between the tabs, as the ARIA tabs pattern asks.
+  document.querySelector("[role=tablist]").addEventListener("keydown", function (event) {
+    const steps = { ArrowLeft: -1, ArrowRight: 1 };
+    if (!(event.key in steps)) {
+      return;
+    }
+
+    const shownViews = views.filter(function (name) { return !getElement(name + "-tab").hidden; });
+    const position = shownViews.indexOf(state.view) + steps[event.key];
+    const view = shownViews[(position + shownViews.length) % shownViews.length];
+    showView(view);
+    getElement(view + "-tab").focus();
+  });
+  getElement("close").addEventListener("click", clearFocus);
+  // A resize fits the shown graph once the window stops changing size.
+  let resizeTimer = null;
+  window.addEventListener("resize", function () {
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(fitShownGraph, 150);
+  });
+
+  // Two nodes can share a name, so each option names the kind, and the ID when that is not enough.
+  const nodeIdsByOption = new Map();
+  const optionCounts = new Map();
+  data.nodes.forEach(function (node) {
+    const value = node.name + " (" + node.kind + ")";
+    optionCounts.set(value, (optionCounts.get(value) || 0) + 1);
+  });
+  data.nodes.forEach(function (node) {
+    let value = node.name + " (" + node.kind + ")";
+    if (optionCounts.get(value) > 1) {
+      value = node.name + " (" + node.kind + ", " + node.id + ")";
+    }
+
+    nodeIdsByOption.set(value, node.id);
+    const option = buildElement("option");
+    option.value = value;
+    getElement("names").append(option);
+  });
+  // Enter fires no change event in some browsers, so it focuses the node too.
+  getElement("search").addEventListener("keydown", function (event) {
+    if (event.key === "Enter") {
+      focusSearchMatch();
+    }
+  });
+  getElement("search").addEventListener("change", function () {
+    focusSearchMatch();
+  });
+  document.addEventListener("keydown", function (event) {
+    if (event.key === "/" && state.view === "explorer" && document.activeElement !== getElement("search")) {
+      event.preventDefault();
+      getElement("search").focus();
+    }
+    if (event.key === "Escape" && state.view === "explorer") {
+      clearFocus();
+    }
+  });
+  showThemeState();
+  renderFilters();
+  renderInsights();
+  if (data.paths.length) {
+    const select = getElement("learner");
+    data.paths.forEach(function (path, index) {
+      const option = buildElement("option", null, path.label);
+      option.value = String(index);
+      select.append(option);
+    });
+    select.value = String(data.start_index);
+    select.addEventListener("change", function () { selectLearner(Number(select.value)); });
+    selectLearner(data.start_index);
+    showView("roadmap");
+  } else {
+    getElement("roadmap-tab").hidden = true;
+    showView("explorer");
+  }
+</script>
+</body>
+</html>

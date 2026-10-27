@@ -31,8 +31,9 @@ The natural-language layer needs `ANTHROPIC_API_KEY` in `.env`. `TYPESAFE_API_KE
 | `uv run skillgraph gaps --role "Sustainability Consultant" --current-role "Health Data Analyst"` | the ranked skill gaps, with courses |
 | `uv run skillgraph transfer Digital Care` | the skills that transfer between two economies, with evidence |
 | `uv run skillgraph ask "What skills does a Data Scientist need?"` | an answer to a question in plain English |
+| `uv run skillgraph explore` | the path of the web page that it writes and opens, to explore the graph and the learners' paths |
 
-`path`, `gaps` and `transfer` call no LLM, so the same options give the same result. Every command prints JSON with `--json`. [docs/cli.md](docs/cli.md) shows every command with its output, and the three kinds of question that `ask` answers.
+`path`, `gaps`, `transfer` and `explore` call no LLM, so the same options give the same result. Every command prints JSON with `--json`. [docs/cli.md](docs/cli.md) shows every command with its output, and the three kinds of question that `ask` answers.
 
 ## Architecture
 
@@ -60,7 +61,7 @@ The limit caps the number of clarifications for one question; after it, the syst
 - **Answers name only graph entities.** The LLM phrases the query facts and refers to each entity by its graph ID. Code checks the IDs and puts in the names. An answer that fails the check falls back to the facts themselves ([ADR-0012](docs/adr/0012-phrase-answers-with-id-markers-and-a-grounding-check.md)).
 - **The queries fetch with Cypher and compute in Python** ([ADR-0004](docs/adr/0004-fetch-with-cypher-compute-in-python.md)): learning path ([ADR-0005](docs/adr/0005-build-learning-paths-from-hard-and-soft-prerequisites.md)), course plan ([ADR-0006](docs/adr/0006-plan-courses-by-fewest-total-hours.md)), gap ranking ([ADR-0007](docs/adr/0007-rank-gaps-by-equal-weight-graph-factors.md)) and transferability ([ADR-0008](docs/adr/0008-rank-transferable-skills-by-target-role-share.md)).
 
-The code has one package per layer in `src/skillgraph/`. `sources` reads a source format, and `database` writes and reads Neo4j. `queries` holds the algorithms and reports, and `questions` holds the natural-language layer. Every design decision has an ADR in [docs/adr](docs/adr).
+The code has one package per layer in `src/skillgraph/`. `sources` reads a source format, and `database` writes and reads Neo4j. `queries` holds the algorithms and reports, `questions` holds the natural-language layer, and `explorer` draws the graph in a web page. Every design decision has an ADR in [docs/adr](docs/adr).
 
 ## Data
 

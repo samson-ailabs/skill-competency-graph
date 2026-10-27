@@ -2,7 +2,7 @@
 
 `uv run skillgraph --help` lists the commands, and `uv run skillgraph COMMAND --help` lists the options of one command.
 
-- `path` and `gaps` take graph IDs or names, such as `ROL-01` or `"data scientist"`; case and punctuation in a name do not matter. A name that is not a full title stops the command. When the name is part of some titles, the error lists them.
+- `path`, `gaps` and `explore` take graph IDs or names, such as `ROL-01` or `"data scientist"`; case and punctuation in a name do not matter. A name that is not a full title stops the command. When the name is part of some titles, the error lists them.
 - `transfer` takes two of `Digital`, `Care` and `Green`, as written here.
 - `ask` takes a question in plain English and runs the natural-language layer. It needs `ANTHROPIC_API_KEY`, and its answers differ in wording between runs.
 - Every command prints JSON instead of text with `--json`.
@@ -184,3 +184,28 @@ The closest match in the skill graph is Health Data Analyst, which requires thes
 
 The graph covers only this health-focused role, so I can't tell you what skills a general data analyst needs.
 ```
+
+## explore
+
+Writes a web page to explore the graph, and opens it in the browser. The page needs no server, but it needs internet access. It loads two libraries from a CDN: [AntV G6](https://g6.antv.antgroup.com/) for the graph and [Basecoat](https://basecoatui.com/) for the controls.
+
+```console
+$ uv run skillgraph explore
+Wrote <temp folder>/skillgraph-explorer-<random part>.html
+```
+
+Each run writes the page to a new file in the system's temp folder. `--output` sets another place, and `--no-open` only writes the page. `--json` prints the page data instead of writing the page.
+
+The learner menu holds the sample profiles of the dataset; `--dataset` names another file for them. `--profile` makes the page open on one of them. `--role` adds a "Custom learner" to the menu, and the page opens on it; `--skill` and `--current-role` are optional. The button next to the title switches between the light and the dark theme.
+
+The **Roadmap** tab lists the steps of the learner's path, with the reason and the courses for each step. It also notes what the course plan leaves out. Next to the list, the graph draws the steps, the courses of the plan and the target role. It also draws the soft prerequisites that the learner could add. A click on a step traces its links.
+
+![The learning path of LP-01, with Python Programming traced](images/explorer-roadmap.png)
+
+The **Graph** tab draws every sector, track, role, skill and course. That suits a graph of the sample's size; the full framework would need a filter, such as by sector, before it draws. A click on a node shows its neighbours, its attributes and its relationships, with the source's note for each prerequisite. The search box finds a node by name, and the filters hide a kind of node. The learner's plan and skills stay marked on the graph.
+
+![Machine Learning and its neighbours, with the path of LP-01](images/explorer-graph.png)
+
+The **Insights** tab sums up the graph: the most demanded skills, the role requirements across economies, the transferability labels and the course catalogue. A click on a skill name opens it in the Graph tab.
+
+![The insights of the sample graph](images/explorer-insights.png)

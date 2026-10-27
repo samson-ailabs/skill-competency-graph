@@ -34,6 +34,10 @@ MAX_OFFERED_CANDIDATES = 3
 # An answer lists at most this many items of one kind; a path lists every step.
 MAX_LISTED_ITEMS = 5
 
+# The explorer shows this many of the most demanded skills, plus every skill tied with the
+# last of them, so that the cut never ranks equal skills by name.
+TOP_SKILL_COUNT = 10
+
 # The threshold below was tuned on this version; a new version needs it tuned again (ADR-0009).
 DECISION_MODEL = "jev-1.14.0"
 

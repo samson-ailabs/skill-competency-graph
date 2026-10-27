@@ -1,10 +1,12 @@
-"""The command line: load and audit the data, run the queries, and answer questions."""
+"""The command line: load and audit the data, run queries, answer questions, write the explorer."""
 
 import json
+import os
+import tempfile
 from collections.abc import Generator, Mapping, Sequence
 from contextlib import contextmanager
 from pathlib import Path
-from typing import Annotated, Any, NamedTuple, NoReturn
+from typing import Annotated, Any, NamedTuple, NoReturn, cast
 from uuid import uuid4
 
 import typer
@@ -16,10 +18,18 @@ from pydantic_core import to_jsonable_python
 from skillgraph.audit import build_audit_report, render_report
 from skillgraph.config import Settings
 from skillgraph.database.connection import connect
-from skillgraph.database.fetch import fetch_catalogue_names, fetch_entity_names
+from skillgraph.database.fetch import (
+    fetch_catalogue_names,
+    fetch_entity_names,
+    fetch_graph_elements,
+)
 from skillgraph.database.ingest import fetch_counts, write_graph
-from skillgraph.domain import Economy, EntityKind
+from skillgraph.domain import Economy, EntityKind, LearnerProfile
+from skillgraph.explorer.insights import build_insights
+from skillgraph.explorer.page import render_explorer_page
+from skillgraph.explorer.path import PathView, build_path_view
 from skillgraph.llm import build_chat_model
+from skillgraph.queries.reports import PathReport
 from skillgraph.questions.answer import phrase_answer, phrase_clarification, phrase_refusal
 from skillgraph.questions.facts import build_fact_text, render_markdown_bold
 from skillgraph.questions.flow import ask_question, build_flow
@@ -54,7 +64,8 @@ _SkillOption = Annotated[
     list[str] | None, typer.Option("--skill", help="A skill the learner has; repeat for more.")
 ]
 _CurrentRoleOption = Annotated[
-    str | None, typer.Option(help="The learner's current role; it counts as all its skills.")
+    str | None,
+    typer.Option(help="The learner's current role; the learner has every skill that it requires."),
 ]
 _ProfileOption = Annotated[
     str | None, typer.Option(help="A learner profile of the dataset, such as LP-01.")
@@ -65,6 +76,16 @@ _DatasetOption = Annotated[
         exists=True,
         dir_okay=False,
         help=f"The file that holds the profiles, for --profile.  [default: {_DATASET_PATH}]",
+    ),
+]
+_ExploreDatasetOption = Annotated[
+    Path | None,
+    typer.Option(
+        "--dataset",
+        exists=True,
+        dir_okay=False,
+        help=f"The file that holds the sample profiles of the learner menu.  "
+        f"[default: {_DATASET_PATH}]",
     ),
 ]
 
@@ -81,6 +102,11 @@ class _Learner(NamedTuple):
     skill_ids: tuple[str, ...]
     current_role_id: str | None
     role_id: str
+
+
+class _LearnerPath(NamedTuple):
+    label: str
+    view: PathView
 
 
 @app.command()
@@ -141,6 +167,59 @@ def gaps(  # noqa: PLR0913 -- each parameter is one command-line option
     options = _LearnerOptions(role, skills or [], current_role, profile, dataset)
     reports = _run_learner_query(GapAnalysisRequest, options)
     _print_reports(reports, as_json=as_json)
+
+
+@app.command()
+def explore(  # noqa: PLR0913 -- each parameter is one command-line option
+    role: _RoleOption = None,
+    skills: _SkillOption = None,
+    current_role: _CurrentRoleOption = None,
+    profile: _ProfileOption = None,
+    dataset: _ExploreDatasetOption = None,
+    *,
+    output: Annotated[
+        Path | None,
+        typer.Option(
+            dir_okay=False, help="The page to write.  [default: a new file in the temp folder]"
+        ),
+    ] = None,
+    open_page: Annotated[
+        bool, typer.Option("--open/--no-open", help="Open the page in the browser.")
+    ] = True,
+    as_json: Annotated[
+        bool,
+        typer.Option("--json", help="Print the page data as JSON instead of writing the page."),
+    ] = False,
+) -> None:
+    """Write a page to explore the graph and learners' paths, and open it in the browser."""
+    options = _LearnerOptions(role, skills or [], current_role, profile, dataset)
+    with _open_database() as driver:
+        nodes, relationships = fetch_graph_elements(driver)
+        paths, start_index = _build_learner_paths(driver, options)
+
+    explorer_input = {
+        "nodes": nodes,
+        "relationships": relationships,
+        "insights": build_insights(nodes, relationships),
+        "paths": paths,
+        "start_index": start_index,
+    }
+    if as_json:
+        _print_json(explorer_input)
+        return
+
+    page = render_explorer_page(_to_plain(explorer_input))
+    if output is None:
+        output = _create_page_file()
+
+    try:
+        output.write_text(page, encoding="utf-8")
+    except OSError as error:
+        _fail(f"cannot write {output} ({error})")
+
+    typer.echo(f"Wrote {output}")
+    if open_page:
+        typer.launch(output.resolve().as_uri())
 
 
 @app.command()
@@ -213,24 +292,90 @@ def _run_learner_query(
 ) -> list[Report]:
     with _open_database() as driver:
         learner = _find_learner(driver, options)
-        request = request_type(
-            skill_ids=learner.skill_ids,
-            current_role_id=learner.current_role_id,
-            role_id=learner.role_id,
-        )
-        return run_request(driver, request)
+        return _run_learner_request(driver, request_type, learner)
+
+
+def _run_learner_request(
+    driver: Driver,
+    request_type: type[LearningPathRequest | GapAnalysisRequest],
+    learner: _Learner,
+) -> list[Report]:
+    request = request_type(
+        skill_ids=learner.skill_ids,
+        current_role_id=learner.current_role_id,
+        role_id=learner.role_id,
+    )
+    return run_request(driver, request)
+
+
+def _create_page_file() -> Path:
+    # The temp folder is shared, so the page takes a new name that no one else can create first.
+    descriptor, name = tempfile.mkstemp(prefix="skillgraph-explorer-", suffix=".html")
+    os.close(descriptor)
+    return Path(name)
+
+
+def _build_learner_paths(
+    driver: Driver, options: _LearnerOptions
+) -> tuple[list[_LearnerPath], int | None]:
+    _check_one_learner_source(options)
+    dataset = options.dataset or _DATASET_PATH
+    # Without the default dataset, the page still draws the graph, only with no sample learners.
+    profiles = {}
+    if dataset.exists() or options.profile is not None:
+        profiles = _load_profiles(dataset)
+
+    start_index = 0 if profiles else None
+    if options.profile is not None:
+        start_profile = _get_profile(profiles, options.profile)
+        start_index = list(profiles).index(start_profile.id)
+
+    paths = []
+    for profile in profiles.values():
+        try:
+            report = _fetch_path_report(driver, _to_learner(profile))
+        except LookupError as error:
+            _fail(f"the database does not hold the data of {dataset}; run `make ingest` ({error})")
+
+        paths.append(_LearnerPath(f"{profile.id} · {profile.name}", build_path_view(report)))
+
+    if _has_learner_details(options):
+        learner = _find_learner_from_details(driver, options)
+        start_index = len(paths)
+        report = _fetch_path_report(driver, learner)
+        paths.append(_LearnerPath("Custom learner", build_path_view(report)))
+
+    return paths, start_index
+
+
+def _check_one_learner_source(options: _LearnerOptions) -> None:
+    if options.profile is not None and _has_learner_details(options):
+        raise typer.BadParameter("give either a profile or the learner's details, not both")
+
+
+def _has_learner_details(options: _LearnerOptions) -> bool:
+    return options.role is not None or bool(options.skills) or options.current_role is not None
+
+
+def _fetch_path_report(driver: Driver, learner: _Learner) -> PathReport:
+    [report] = _run_learner_request(driver, LearningPathRequest, learner)
+    # A learning path request always gives a path report.
+    return cast(PathReport, report)
 
 
 def _find_learner(driver: Driver, options: _LearnerOptions) -> _Learner:
+    _check_one_learner_source(options)
     if options.profile is not None:
-        if options.role is not None or options.skills or options.current_role is not None:
-            raise typer.BadParameter("give either a profile or the learner's details, not both")
-
-        return _load_profile(options.profile, options.dataset or _DATASET_PATH)
+        profiles = _load_profiles(options.dataset or _DATASET_PATH)
+        return _to_learner(_get_profile(profiles, options.profile))
 
     if options.dataset is not None:
         raise typer.BadParameter("the dataset only serves a profile", param_hint="'--dataset'")
 
+    return _find_learner_from_details(driver, options)
+
+
+def _find_learner_from_details(driver: Driver, options: _LearnerOptions) -> _Learner:
     if options.role is None:
         raise typer.BadParameter("give the target role, or a profile", param_hint="'--role'")
 
@@ -244,14 +389,20 @@ def _find_learner(driver: Driver, options: _LearnerOptions) -> _Learner:
     return _Learner(tuple(sorted(skill_ids)), current_role_id, role_id)
 
 
-def _load_profile(profile_id: str, dataset: Path) -> _Learner:
+def _load_profiles(dataset: Path) -> dict[str, LearnerProfile]:
     file = load_file(dataset)
-    profiles = {profile.id: profile for profile in build_learner_profiles(file, build_graph(file))}
+    return {profile.id: profile for profile in build_learner_profiles(file, build_graph(file))}
+
+
+def _get_profile(profiles: Mapping[str, LearnerProfile], profile_id: str) -> LearnerProfile:
     if profile_id not in profiles:
         profile_ids = ", ".join(sorted(profiles))
         raise typer.BadParameter(f"no profile {profile_id}; the dataset has {profile_ids}")
 
-    profile = profiles[profile_id]
+    return profiles[profile_id]
+
+
+def _to_learner(profile: LearnerProfile) -> _Learner:
     return _Learner(tuple(sorted(profile.skill_ids)), None, profile.target_role_id)
 
 
