@@ -1,8 +1,8 @@
-"""Reads parts of the skill graph from Neo4j into domain records (ADR-0004)."""
+"""Reads the skill graph from Neo4j, as domain records or as plain nodes (ADR-0004)."""
 
 from collections import Counter
 from collections.abc import Collection
-from typing import LiteralString
+from typing import Any, LiteralString, NamedTuple
 
 from neo4j import Driver
 
@@ -17,6 +17,57 @@ from skillgraph.domain import (
     RoleRequirement,
     Skill,
 )
+
+
+class GraphNode(NamedTuple):
+    """A node of the stored graph; its kind is its Neo4j label, such as "Skill"."""
+
+    kind: str
+    id: str
+    name: str
+    properties: dict[str, Any]
+
+
+class GraphRelationship(NamedTuple):
+    """A relationship of the stored graph, from its start node to its end node."""
+
+    relationship_type: str
+    start_id: str
+    end_id: str
+    properties: dict[str, Any]
+
+
+def fetch_graph_elements(
+    driver: Driver,
+) -> tuple[list[GraphNode], list[GraphRelationship]]:
+    """Returns every node and relationship of the graph, whatever their labels and types."""
+    node_records, _, _ = driver.execute_query(
+        """
+        MATCH (node)
+        RETURN labels(node)[0] AS kind, node.id AS id, node.name AS name,
+               properties(node) AS properties
+        ORDER BY id
+        """
+    )
+    relationship_records, _, _ = driver.execute_query(
+        """
+        MATCH (start)-[relationship]->(end)
+        RETURN type(relationship) AS relationship_type, start.id AS start_id,
+               end.id AS end_id, properties(relationship) AS properties
+        ORDER BY relationship_type, start_id, end_id
+        """
+    )
+
+    nodes = []
+    for record in node_records:
+        # The ID and the name have fields of their own.
+        properties = {
+            key: value for key, value in record["properties"].items() if key not in {"id", "name"}
+        }
+        nodes.append(GraphNode(record["kind"], record["id"], record["name"], properties))
+
+    relationships = [GraphRelationship(**record.data()) for record in relationship_records]
+    return nodes, relationships
 
 
 def fetch_role_requirements(driver: Driver, role_id: str) -> list[RoleRequirement]:

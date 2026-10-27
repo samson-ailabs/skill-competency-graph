@@ -2,10 +2,13 @@ import pytest
 from neo4j import Driver
 
 from skillgraph.database.fetch import (
+    GraphNode,
+    GraphRelationship,
     fetch_catalogue_names,
     fetch_courses,
     fetch_economy_evidence,
     fetch_entity_names,
+    fetch_graph_elements,
     fetch_names,
     fetch_prerequisites,
     fetch_role_demand,
@@ -157,6 +160,26 @@ def test_fetches_the_names_of_every_role_and_skill(database: Driver) -> None:
         "R3": "Care Coordinator",
     }
     assert names_by_kind["skill"].keys() == {"K0", "K1", "K2", "K3"}
+
+
+def test_graph_elements_hold_every_node_and_relationship(database: Driver) -> None:
+    nodes, relationships = fetch_graph_elements(database)
+
+    assert len(nodes) == 13
+    skill = GraphNode(
+        "Skill", "K1", "Data Analytics", {"economy": "Digital", "difficulty": "Foundation"}
+    )
+    assert skill in nodes
+    prerequisite = GraphRelationship("PREREQUISITE_OF", "K0", "K1", {"strength": "soft"})
+    assert prerequisite in relationships
+    assert {relationship.relationship_type for relationship in relationships} == {
+        "HAS",
+        "CONTAINS",
+        "REQUIRED_BY",
+        "PREREQUISITE_OF",
+        "TEACHES",
+        "IN_SECTOR",
+    }
 
 
 def test_catalogue_names_cover_roles_skills_courses_and_tracks(database: Driver) -> None:
