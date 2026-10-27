@@ -50,6 +50,8 @@ coverage.xml
 # Private notes and working files, never part of the submission
 .docs/
 .local/
+# The downloaded Skills Framework files of scale/
+scale/data/
 
 # Logs
 *.log

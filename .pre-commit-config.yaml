@@ -58,7 +58,7 @@ repos:
         stages: [commit-msg]
         args:
           - --strict
-          - --scopes=sources,database,queries,questions,explorer,cli,eval,docs,tooling
+          - --scopes=sources,database,queries,questions,explorer,cli,eval,scale,docs,tooling
           - feat
           - fix
           - refactor

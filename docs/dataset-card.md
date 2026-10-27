@@ -142,7 +142,7 @@ We profiled the public Skills Framework dataset (file of July 2026) to check tha
 | Tracks | 12 | 250 |
 | Roles | 18 | 2,030 |
 | Skills | 52 | 2,388 unique skills |
-| Role requirements | 74 | 44,535 |
+| Role requirements | 74 | 43,958 pairs of a role and a skill title, in 44,535 rows |
 | Proficiency level on a requirement | no | yes: 1 to 6, or Basic to Advanced |
 | Skill-to-skill prerequisites | yes | no |
 | Economy, priority, transferability | yes | no; they come from the SDFE report |

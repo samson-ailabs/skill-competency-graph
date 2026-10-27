@@ -153,7 +153,7 @@ optional body: why, not what
 | `ci` | CI configuration |
 | `chore` | repo maintenance that fits nowhere else |
 
-- **Scope** is the package or area: `sources`, `database`, `queries`, `questions`, `explorer`, `cli`, `eval`, `docs`, `tooling`.
+- **Scope** is the package or area: `sources`, `database`, `queries`, `questions`, `explorer`, `cli`, `eval`, `scale`, `docs`, `tooling`.
 - **Subject:** imperative mood ("add", not "added"), lowercase, no period. Aim for at most 50 characters; 72 is the hard limit.
 - **Body** only when the reason is not obvious. At most a few lines, wrapped at 72. Say why the change was made, not what changed; the diff shows that.
 - **No trailers.** No `Co-Authored-By`, no "Generated with …".
