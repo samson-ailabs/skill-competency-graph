@@ -83,11 +83,11 @@ Code turns the query result into facts, and the LLM phrases them with graph IDs 
 
 ## Evaluation
 
-Labelled questions measure the language layer: 66 `dev` questions for prompt work, and 32 `test` questions that a separate agent wrote without seeing any prompt. The system gives the expected outcome for 65 of 66 `dev` and 31 of 32 `test` questions. Each wrong outcome is a clarification, never a wrong answer. In each split, an LLM judge found one name outside the facts, "SkillsFuture" or "SkillsFuture Credit", which is not a graph entity. The [evaluation](../eval/README.md) gives the method and the limits.
+Labelled questions measure the language layer: 66 `dev` questions for prompt work, and 32 `test` questions. A separate AI agent wrote the `test` questions without seeing any prompt. The system gives the expected outcome for 65 of 66 `dev` and 31 of 32 `test` questions. Each wrong outcome is a clarification, never a wrong answer. In each split, an LLM judge found one name outside the facts, "SkillsFuture" or "SkillsFuture Credit", which is not a graph entity. The [evaluation](../eval/README.md) gives the method and the limits.
 
 ## Scaling to the full framework
 
-The brief asks about 38 sectors, 119+ roles and 80+ skills. The public Skills Framework (July 2026) is larger, so the scale tests ran on it directly. It has 39 sectors, 2,030 roles, 44,535 rows that link a role to a skill at a level, and 2,388 unique skills. The scripts in [scale/](../scale/README.md) run the system's code on the framework and reproduce most numbers below. Counts and shares come out the same on any machine; times are from a laptop and vary with the machine. In short:
+The brief asks about 38 sectors, 119+ roles and 80+ skills. The public Skills Framework (July 2026) is larger, so the scale tests ran on it directly. It has 39 sectors, 2,030 roles, 44,535 rows that link a role to a skill at a level, and 2,388 unique skills. The [scale scripts](../scale/README.md) run the system's code on the framework and reproduce most numbers below. Counts and shares come out the same on any machine; times are from a laptop and vary with the machine. In short:
 
 - **The schema holds**, and the learning path, the course plan and the gap ranking each take under a second.
 - **The main work is in the data.** The framework files need their own source model, and the other sources share no IDs with them.

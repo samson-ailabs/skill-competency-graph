@@ -36,7 +36,7 @@
 
 ## Split
 
-The `dev` questions (IDs `q..`) come from the author of the parser, and include the `sample` questions. A separate agent wrote the `test` questions (IDs `t..`) from the brief, the dataset and the rules above, without access to the `dev` questions or to any prompt. Thus the `test` score does not depend on wording that the parser's author chose. Use only `dev` while you write prompts. Score `test` only for the report, never to tune a prompt. Score it for the first score, and again after each bug fix.
+The `dev` questions (IDs `q..`) come from the author of the parser, and include the `sample` questions. A separate AI agent wrote the `test` questions (IDs `t..`) from the brief, the dataset and the rules above. It had no access to the `dev` questions or to any prompt. Thus the `test` score does not depend on wording that the parser's author chose. Use only `dev` while you write prompts. Score `test` only for the report, never to tune a prompt. Score it for the first score, and again after each bug fix.
 
 No `dev` question repeats a `test` question with only a small change. Some questions in the two splits expect the same label, because a label such as one direction between two economies has few possible values.
 
@@ -46,7 +46,7 @@ Each kind that queries the graph has questions with plain, alias and typo wordin
 
 ## Results
 
-`make eval` prints a report and writes each question's result to `results/`. A larger judge model checks each answer that the LLM phrased for names that the facts do not hold. The scores assume `TYPESAFE_API_KEY`; without it, more names lead to a clarification. The `test` split ran twice: once for the first score, and once after a bug fix in the path facts. No prompt changed between the two runs. The [README](../README.md#evaluation) gives the scores.
+`make eval` prints a report and writes each question's result to `results/`. A larger judge model checks each answer that the LLM phrased for names that the facts do not hold. The scores assume `TYPESAFE_API_KEY`; without it, more names lead to a clarification. The `test` split ran twice: once for the first score, and once after a bug fix in the path facts. No prompt changed between the two runs. The [README](../README.md#evaluation-and-scale) gives the scores.
 
 - **The splits are small.** One question moves the `test` score by about 3 points, so the score shows the level, not a fine difference.
 - **The wrong outcomes come from name resolution, not from parsing.** In each one, the system asks the learner instead of giving a wrong answer.
