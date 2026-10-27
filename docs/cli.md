@@ -74,6 +74,7 @@ Prints the learning path to a role, in order, with the course plan of the fewest
 ```console
 $ uv run skillgraph path --profile LP-01
 The learner has these skills, which the analysis already counts: Data Analytics, Agile Project Management, Data Visualisation
+
 Learning path to Data Scientist, in order:
 1. Python Programming: Data Scientist requires it; it is a hard prerequisite of Machine Learning
 2. SQL & Database Management: Data Scientist requires it
@@ -81,6 +82,7 @@ Learning path to Data Scientist, in order:
 4. Machine Learning: Data Scientist requires it
 A hard prerequisite must come before its skill. A soft prerequisite on the path comes before its skill too, but only as a suggestion. Any other order follows difficulty and the required level, not a prerequisite.
 No prerequisite on the path places these steps, only difficulty and the required level: SQL & Database Management.
+
 Course plan with the fewest total hours (108 hours):
 - Data Visualisation with Python & Tableau (NUS-ISS, 24 hours, SFC-funded) covers Python Programming
 - SQL for Data Professionals (Temasek Polytechnic, 24 hours, SFC-funded) covers SQL & Database Management
@@ -95,6 +97,7 @@ Prints the skill gaps for a role, the most important first, with the reasons and
 ```console
 $ uv run skillgraph gaps --role "Sustainability Consultant" --current-role "Health Data Analyst"
 The learner has these skills, which the analysis already counts: Data Analytics, SQL & Database Management, Health Informatics, Patient Data Analytics
+
 Skill gaps for Sustainability Consultant, the most important first:
 1. Sustainability Management: other gaps need it first; few other roles need it
    Courses: Sustainability Strategy for Leaders (SMU Academy, 16 hours, SFC-funded)

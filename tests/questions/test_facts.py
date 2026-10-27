@@ -1,10 +1,12 @@
+from rich.text import Text
+
 from skillgraph.domain import Course, Prerequisite, Skill
 from skillgraph.queries.courses import CoursePlan, PlanCourse
 from skillgraph.queries.gaps import FactorScore, Gap, GapAnalysis
 from skillgraph.queries.paths import LearningPath, PathStep
 from skillgraph.queries.reports import CourseReport, GapReport, PathReport, TransferReport
 from skillgraph.queries.transfer import TransferAnalysis
-from skillgraph.questions.facts import build_fact_text, build_facts
+from skillgraph.questions.facts import build_facts, build_terminal_markup
 
 COURSE = Course(id="C1", name="ML Basics", provider="NUS", duration_hours=40, is_sfc_funded=True)
 PATH = LearningPath(
@@ -143,12 +145,67 @@ def test_transfer_without_evidence_marks_the_labels_as_not_specific() -> None:
     ]
 
 
-def test_fact_text_shows_each_name_as_the_renderer_writes_it() -> None:
-    report = CourseReport("K1", [COURSE], {"K1": "Machine Learning", "C1": "ML Basics"})
+MARKUP_NAMES = {"ROL-01": "Data Scientist", "SKL-01": "Python [beta]"}
 
-    text = build_fact_text([report], lambda name: f"<{name}>")
 
-    assert text.splitlines() == [
-        "Courses that teach <Machine Learning>, the best first:",
-        "1. <ML Basics> (NUS, 40 hours, SFC-funded)",
+def _render(facts: list[str]) -> Text:
+    return Text.from_markup(build_terminal_markup(facts, MARKUP_NAMES))
+
+
+def _style_of(text: Text, phrase: str) -> str:
+    start = text.plain.index(phrase)
+    styles = [str(span.style) for span in text.spans if span.start <= start < span.end]
+    return " ".join(styles)
+
+
+def test_a_heading_after_other_lines_gets_a_blank_line_before_it() -> None:
+    text = _render(["Intro.", "Learning path to [[ROL-01]], in order:", "1. [[SKL-01]]: needed"])
+
+    assert text.plain.split("\n") == [
+        "Intro.",
+        "",
+        "Learning path to Data Scientist, in order:",
+        "1. Python [beta]: needed",
     ]
+
+
+def test_headings_are_bold_and_coloured() -> None:
+    text = _render(["Learning path to [[ROL-01]], in order:"])
+
+    assert "bold cyan" in _style_of(text, "Learning path")
+
+
+def test_names_are_bold_and_keep_their_brackets() -> None:
+    text = _render(["1. [[SKL-01]]: needed"])
+
+    assert "bold" in _style_of(text, "Python [beta]")
+
+
+def test_brackets_in_plain_text_are_kept() -> None:
+    text = _render(["- Course (ACME [x]) covers [[SKL-01]]"])
+
+    assert text.plain == "- Course (ACME [x]) covers Python [beta]"
+
+
+def test_a_note_after_a_list_is_dim() -> None:
+    text = _render(["Path:", "1. [[SKL-01]]: needed", "A note on the order."])
+
+    assert "dim" in _style_of(text, "A note")
+
+
+def test_an_indented_detail_of_an_item_is_plain() -> None:
+    text = _render(["Gaps:", "1. [[SKL-01]]: needed", "   Courses: none yet"])
+
+    assert _style_of(text, "Courses") == ""
+
+
+def test_a_line_after_a_new_heading_is_plain_again() -> None:
+    text = _render(["Path:", "1. [[SKL-01]]: needed", "Plan:", "No course teaches it."])
+
+    assert _style_of(text, "No course") == ""
+
+
+def test_a_line_before_any_list_is_plain() -> None:
+    text = _render(["The learner already has every skill that [[ROL-01]] requires."])
+
+    assert _style_of(text, "The learner") == ""

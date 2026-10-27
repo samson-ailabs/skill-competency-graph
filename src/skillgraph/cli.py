@@ -17,6 +17,7 @@ from langgraph.graph.state import CompiledStateGraph
 from neo4j import Driver
 from neo4j.exceptions import AuthError, ServiceUnavailable
 from pydantic_core import to_jsonable_python
+from rich.console import Console
 
 from skillgraph.audit import build_audit_report, render_report
 from skillgraph.config import Settings
@@ -41,7 +42,12 @@ from skillgraph.questions.answer import (
     phrase_clarification,
     phrase_refusal,
 )
-from skillgraph.questions.facts import build_fact_text, render_markdown_bold
+from skillgraph.questions.facts import (
+    build_facts,
+    build_terminal_markup,
+    get_names,
+    render_markdown_bold,
+)
 from skillgraph.questions.flow import ask_question, build_flow
 from skillgraph.questions.request import (
     Clarification,
@@ -64,6 +70,8 @@ from skillgraph.tuning import CHAT_MODEL
 app = typer.Typer(help=__doc__, no_args_is_help=True, add_completion=False)
 
 _DATASET_PATH = Path("data/skillsfuture_dataset.json")
+
+_STDERR_CONSOLE = Console(stderr=True)
 
 _DatasetArgument = Annotated[
     Path, typer.Argument(exists=True, dir_okay=False, help="The SkillsFuture JSON file.")
@@ -275,10 +283,11 @@ def ask(question: str, *, as_json: _JsonOption = False) -> None:
             _print_refusal(outcome, as_json=as_json)
             return
 
-        reports = run_request(driver, outcome)
-        catalogue_names = fetch_catalogue_names(driver)
         render_name = render_markdown_bold if as_json else _render_terminal_bold
-        answer = phrase_answer(chat_model, question, reports, catalogue_names, render_name)
+        with _STDERR_CONSOLE.status("Finding the answer…"):
+            reports = run_request(driver, outcome)
+            catalogue_names = fetch_catalogue_names(driver)
+            answer = phrase_answer(chat_model, question, reports, catalogue_names, render_name)
 
     if as_json:
         _print_json(
@@ -307,12 +316,15 @@ def _converse(
     names_by_kind: Mapping[EntityKind, Mapping[str, str]],
 ) -> Request | Refusal:
     conversation_id = str(uuid4())
-    outcome = ask_question(flow, conversation_id, question)
+    with _STDERR_CONSOLE.status("Reading the question…"):
+        outcome = ask_question(flow, conversation_id, question)
+
     while isinstance(outcome, Clarification):
         follow_up = phrase_clarification(outcome, names_by_kind)
         # The follow-up goes to stderr, so that stdout holds only the answer.
         reply = typer.prompt(follow_up, prompt_suffix=" ", err=True)
-        outcome = ask_question(flow, conversation_id, reply)
+        with _STDERR_CONSOLE.status("Reading the reply…"):
+            outcome = ask_question(flow, conversation_id, reply)
 
     return outcome
 
@@ -521,7 +533,9 @@ def _print_reports(reports: Sequence[Report], *, as_json: bool) -> None:
         _print_json(reports)
         return
 
-    typer.echo(build_fact_text(reports, _render_terminal_bold))
+    markup = build_terminal_markup(build_facts(reports), get_names(reports))
+    # Rich drops the styles when stdout is not a terminal; soft wrap keeps long lines whole.
+    Console(highlight=False, soft_wrap=True).print(markup)
 
 
 def _print_refusal(refusal: Refusal, *, as_json: bool) -> None:

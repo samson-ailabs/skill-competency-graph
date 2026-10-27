@@ -3,6 +3,8 @@
 import re
 from collections.abc import Callable, Mapping, Sequence
 
+from rich.markup import escape
+
 from skillgraph.domain import Course, ProficiencyLevel
 from skillgraph.queries.courses import CoursePlan
 from skillgraph.queries.gaps import Gap
@@ -28,6 +30,9 @@ _FACTOR_REASONS: dict[GapFactor, str] = {
 
 MARKER = re.compile(r"\[\[([^\[\]]+)\]\]")
 
+# A numbered step, a bullet, or an indented detail of the line above.
+_ITEM = re.compile(r"(\d+\. |- |   )")
+
 # How the steps of a path are ordered (ADR-0005).
 ORDER_RULE = (
     "A hard prerequisite must come before its skill. "
@@ -44,12 +49,6 @@ def mark(entity_id: str) -> str:
 def render_markdown_bold(name: str) -> str:
     """Returns the name in Markdown bold."""
     return f"**{name}**"
-
-
-def build_fact_text(reports: Sequence[Report], render_name: Callable[[str], str]) -> str:
-    """Returns the fact lines of the reports, with each entity's rendered name."""
-    facts = "\n".join(build_facts(reports))
-    return put_names(facts, get_names(reports), render_name)
 
 
 def put_names(text: str, names: Mapping[str, str], render_name: Callable[[str], str]) -> str:
@@ -87,6 +86,43 @@ def build_facts(reports: Sequence[Report]) -> list[str]:
                 facts += _build_transfer_facts(report)
 
     return facts
+
+
+def build_terminal_markup(facts: Sequence[str], names: Mapping[str, str]) -> str:
+    """Returns the facts as Rich markup: bold names, coloured headings, dim notes after a list."""
+    lines: list[str] = []
+    has_items = False
+    for fact in facts:
+        text = _put_markup_names(fact, names)
+
+        if fact.endswith(":"):
+            if lines:
+                lines.append("")
+
+            lines.append(f"[bold cyan]{text}[/]")
+            has_items = False
+            continue
+
+        if _ITEM.match(fact):
+            has_items = True
+            lines.append(text)
+            continue
+
+        lines.append(f"[dim]{text}[/]" if has_items else text)
+
+    return "\n".join(lines)
+
+
+def _put_markup_names(fact: str, names: Mapping[str, str]) -> str:
+    # MARKER.split alternates plain text with the entity IDs inside the markers.
+    parts = MARKER.split(fact)
+    for index, part in enumerate(parts):
+        if index % 2:
+            parts[index] = f"[bold]{escape(names[part])}[/]"
+        else:
+            parts[index] = escape(part)
+
+    return "".join(parts)
 
 
 def _build_role_facts(report: RoleReport) -> list[str]:
