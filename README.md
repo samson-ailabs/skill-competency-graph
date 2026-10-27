@@ -16,6 +16,7 @@ A knowledge graph of sectors, tracks, roles, skills and courses from the SkillsF
 | Part D: visualisation (bonus) | [The explorer page](#explore-the-graph) |
 | Design document | [Schema, trade-offs and scale to the full framework](docs/design.md) |
 | Assumptions about the data and the requirements | [The main assumptions](#data-and-assumptions) |
+| Demo | [A four-minute walkthrough video](https://drive.google.com/file/d/1N96k-DlSVYTc1R4XQ_fuvALR7dzrm5Mg/view?usp=sharing) |
 
 ## Quickstart
 
@@ -31,7 +32,7 @@ Check them with `docker compose version`, `uv --version` and `make --version`.
 ### Setup
 
 ```bash
-git clone <repository URL> skill-competency-graph && cd skill-competency-graph
+git clone https://github.com/samson-ailabs/skill-competency-graph.git && cd skill-competency-graph
 make install           # Python, the dependencies and the git hooks
 cp .env.example .env   # then put your API keys in .env
 make up                # start Neo4j and wait until it is healthy
