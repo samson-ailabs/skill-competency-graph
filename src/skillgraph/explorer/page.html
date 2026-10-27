@@ -15,14 +15,14 @@
   :root {
     --graph-surface: #fafafa; --graph-text: #27272a; --graph-edge: #d4d4d8;
     --graph-edge-strong: #52525b; --graph-node-stroke: #ffffff; --graph-label-background: #fafafa;
-    --graph-known: #16a34a; --graph-selected: #ca8a04;
+    --graph-known: #16a34a; --graph-selected: #ca8a04; --graph-answer: #0891b2;
   }
   /* The browser draws native controls, such as the select, in the scheme of the theme. */
   .dark {
     color-scheme: dark;
     --graph-surface: #0a0a0b; --graph-text: #e4e4e7; --graph-edge: #3f3f46;
     --graph-edge-strong: #d4d4d8; --graph-node-stroke: #18181b; --graph-label-background: #0a0a0b;
-    --graph-selected: #facc15;
+    --graph-selected: #facc15; --graph-answer: #22d3ee;
   }
   /* A theme switch changes every colour at once; per-control transitions would lag behind. */
   .theme-switching, .theme-switching * { transition: none !important; }
@@ -77,13 +77,29 @@
   .path-ring { border-color: var(--graph-text); }
   .known-ring { border-color: var(--graph-known); }
   .selected-ring { border-color: var(--graph-selected); }
+  .answer-ring { border-color: var(--graph-answer); }
 
-  .main { position: relative; min-width: 0; }
+  .chat-dock { position: absolute; left: 50%; bottom: 16px; z-index: 5; display: flex; flex-direction: column; width: min(600px, calc(100% - 32px)); transform: translateX(-50%); overflow: hidden; border-radius: calc(var(--radius) + 4px); background: var(--background); border: 1px solid var(--border); box-shadow: 0 10px 30px rgba(0, 0, 0, 0.12); }
+  /* An open details card takes the right side, so the chat centres on the rest. */
+  .main:has(#details:not([hidden])) .chat-dock { left: calc(50% - (var(--details-width) + 16px) / 2); width: min(600px, calc(100% - var(--details-width) - 48px)); }
+  .chat-log { display: none; flex-direction: column; gap: 8px; max-height: min(320px, 40vh); overflow-y: auto; padding: 12px 14px; border-bottom: 1px solid var(--border); outline: none; }
+  .chat-dock.is-open .chat-log:not(:empty) { display: flex; }
+  .chat-message { max-width: 90%; padding: 8px 10px; border-radius: var(--radius); font-size: 13px; line-height: 1.5; white-space: pre-wrap; background: var(--muted); }
+  .chat-message.learner { align-self: flex-end; color: var(--primary-foreground); background: var(--primary); }
+  .chat-message.error { color: var(--destructive); background: transparent; border: 1px solid var(--border); }
+  .chat-message.pending { color: var(--muted-foreground); animation: chat-pulse 1.4s ease-in-out infinite; }
+  @keyframes chat-pulse { 50% { opacity: 0.4; } }
+  @media (prefers-reduced-motion: reduce) { .chat-message.pending { animation: none; } }
+  .chat-bar { display: flex; gap: 8px; padding: 8px; }
+  .chat-bar .input { flex: 1; min-width: 0; border: 0; box-shadow: none; }
+  .has-chat .insights { padding-bottom: 96px; }
+
+  .main { position: relative; min-width: 0; --details-width: 320px; }
   .view { position: absolute; inset: 0; }
   /* G6 sets the position of its container inline, so the size comes from width and height. */
   .graph-host { width: 100%; height: 100%; }
-  .hint-bar { position: absolute; left: 16px; bottom: 14px; padding: 6px 10px; border-radius: 999px; font-size: 12px; color: var(--muted-foreground); background: var(--background); border: 1px solid var(--border); pointer-events: none; }
-  .details { position: absolute; top: 16px; right: 16px; bottom: 16px; width: 320px; overflow-y: auto; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.12); }
+  .hint-bar { position: absolute; left: 16px; top: 14px; padding: 6px 10px; border-radius: 999px; font-size: 12px; color: var(--muted-foreground); background: var(--background); border: 1px solid var(--border); pointer-events: none; }
+  .details { position: absolute; top: 16px; right: 16px; bottom: 16px; width: var(--details-width); overflow-y: auto; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.12); }
   .details header { position: relative; padding-right: 40px; }
   .details .close { position: absolute; top: -4px; right: 12px; }
   .details .eyebrow + .facts + .eyebrow { margin-top: 16px; }
@@ -143,6 +159,12 @@
     .kpis { grid-template-columns: repeat(3, 1fr); }
     /* The card takes the lower part, so the focused node stays in sight above it. */
     .details { top: auto; left: 16px; width: auto; max-height: 45%; }
+    /* The page scrolls here, so the chat stays at the bottom of the window. */
+    .chat-dock, .main:has(#details:not([hidden])) .chat-dock { position: fixed; left: 12px; right: 12px; bottom: 12px; width: auto; transform: none; }
+    .app.has-chat { padding-bottom: 72px; }
+    .has-chat .insights { padding-bottom: 24px; }
+    /* A shorter answer card leaves the graph above it in sight. */
+    .chat-log { max-height: 25vh; }
   }
 </style>
 <script>
@@ -236,6 +258,7 @@
           <p class="eyebrow">Marks</p>
           <div class="legend-row">
             <span><i class="ring selected-ring"></i>the node that you selected</span>
+            <span id="answer-legend" hidden><i class="ring answer-ring"></i>a node that the last answer names</span>
             <span><i class="line"></i>a relationship; the arrow points as the details read, such as a skill to a role that requires it</span>
             <span><i class="line dashed"></i>a soft prerequisite</span>
           </div>
@@ -297,6 +320,14 @@
         <ul id="details-relationships" class="facts relationships"></ul>
       </section>
     </aside>
+
+    <section id="chat" class="chat-dock" aria-label="Questions" hidden>
+      <div id="chat-log" class="chat-log scrollbar" aria-live="polite" tabindex="-1"></div>
+      <form id="chat-form" class="chat-bar">
+        <input id="chat-input" class="input" type="text" autocomplete="off" aria-label="Ask a question in plain English" placeholder="Ask, such as: How do I become a Data Scientist?">
+        <button type="submit" id="chat-send" class="btn">Ask</button>
+      </form>
+    </section>
   </main>
 </div>
 
@@ -362,6 +393,10 @@
   const otherSize = 10;
   // Below this width, in pixels, the path graph runs from top to bottom.
   const narrowGraphWidth = 600;
+  // The same query as the @media rule that stacks the page on a narrow screen.
+  const narrowScreenQuery = "(max-width: 900px)";
+  // The chat bar floats over the bottom of a graph, so a fitted graph keeps clear of it.
+  const graphBottomPadding = data.can_ask ? 120 : 48;
 
   const views = ["roadmap", "explorer", "insights"];
   const nodesById = new Map(data.nodes.map(function (node) { return [node.id, node]; }));
@@ -379,6 +414,7 @@
     view: null, path: null, pathGraph: null, traceId: null,
     // The whole graph draws inside the task queue, so the flag says that it exists or will.
     hasWholeGraph: false, wholeGraph: null, wholeReady: Promise.resolve(), focusId: null,
+    answerIds: [], conversationId: null,
   };
 
   function getElement(id) { return document.getElementById(id); }
@@ -524,7 +560,7 @@
       // A short path, such as the role alone, would otherwise fill the whole view. On a narrow
       // screen the graph keeps readable labels and may run past the edges, for the learner to pan.
       zoomRange: [isTall ? 0.6 : 0.2, 1.5],
-      padding: [48, 48, 64, 48],
+      padding: [64, 48, graphBottomPadding, 48],
       animation: false,
       data: {
         nodes: path.nodes.map(function (node) { return { id: node.id, data: { label: node.label, group: node.group } }; }),
@@ -697,7 +733,7 @@
     const graph = new Graph({
       container: "whole-graph",
       autoFit: "view",
-      padding: 48,
+      padding: [48, 48, graphBottomPadding, 48],
       animation: false,
       data: { nodes: buildNodeData(), edges: wholeEdges },
       node: {
@@ -724,6 +760,7 @@
           active: { label: true },
           path: { label: true, labelFontWeight: 600, stroke: labelFill, lineWidth: 3 },
           known: { label: true, stroke: getGraphColour("known"), lineWidth: 4 },
+          answer: { label: true, labelFontWeight: 600, stroke: getGraphColour("answer"), lineWidth: 4 },
           inactive: { opacity: 0.12, label: false },
         },
       },
@@ -872,6 +909,7 @@
 
   function refreshStates() {
     const states = buildLearnerStates();
+    state.answerIds.forEach(function (id) { states[id] = states[id].concat(["answer"]); });
     if (state.focusId !== null) {
       const nodeIds = data.nodes.map(function (node) { return node.id; });
       const focusStates = buildTraceStates(nodeIds, wholeEdges, state.focusId, ["active"]);
@@ -922,7 +960,7 @@
   function zoomToFocus() {
     const graph = state.wholeGraph;
     hideTooltip();
-    const isNarrow = window.matchMedia("(max-width: 900px)").matches;
+    const isNarrow = window.matchMedia(narrowScreenQuery).matches;
     return graph.zoomTo(1.4)
       .then(function () { return graph.focusElement(state.focusId); })
       .then(function () {
@@ -1266,6 +1304,136 @@
     }
   }
 
+  function sendQuestion(event) {
+    event.preventDefault();
+    const input = getElement("chat-input");
+    const text = input.value.trim();
+    if (!text) {
+      return;
+    }
+
+    addChatMessage("learner", text);
+    input.value = "";
+
+    const send = getElement("chat-send");
+    const label = send.textContent;
+    send.disabled = true;
+    send.textContent = "Asking…";
+
+    const pending = addChatMessage("pending", "Finding the answer…");
+
+    fetchReply(text)
+      .then(showReply)
+      .catch(function (error) { addChatMessage("error", describeFailure(error)); })
+      .finally(function () {
+        pending.remove();
+        send.disabled = false;
+        send.textContent = label;
+        // A click outside closes the chat, so a learner who moved on to the graph keeps it in sight.
+        if (getElement("chat").classList.contains("is-open")) {
+          input.focus();
+        }
+      });
+  }
+
+  function fetchReply(text) {
+    const message = { conversation_id: state.conversationId, text: text };
+    const request = { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(message) };
+
+    return fetch("/ask", request).then(function (response) {
+      return response.json().then(function (body) {
+        if (!response.ok) {
+          throw new Error(body.error);
+        }
+
+        return body;
+      });
+    });
+  }
+
+  // fetch fails with a TypeError when the server sends no response at all.
+  function describeFailure(error) {
+    if (error instanceof TypeError) {
+      return "No answer: the server sent none. The terminal that runs serve says why.";
+    }
+
+    return "No answer: " + error.message + ".";
+  }
+
+  // The answer marks a name in bold with two asterisks; the text never goes in as HTML.
+  function addChatMessage(kind, text) {
+    const message = buildElement("div", "chat-message " + kind);
+    text.split(/\*\*(.+?)\*\*/).forEach(function (part, index) {
+      message.append(index % 2 ? buildElement("strong", null, part) : document.createTextNode(part));
+    });
+
+    const log = getElement("chat-log");
+    log.append(message);
+    log.scrollTop = log.scrollHeight;
+    return message;
+  }
+
+  function showReply(reply) {
+    addChatMessage(reply.kind, reply.text);
+    state.answerIds = reply.entity_ids;
+    getElement("answer-legend").hidden = reply.entity_ids.length === 0;
+
+    if (reply.path) {
+      showAnswerPath(reply.path);
+    } else if (reply.entity_ids.length) {
+      showAnswerOnGraph(reply.entity_ids);
+    } else if (state.hasWholeGraph) {
+      queueGraphTask(refreshStates);
+    }
+
+    // A narrow screen stacks the graph under the side panel, so the page scrolls to it.
+    const isNarrow = window.matchMedia(narrowScreenQuery).matches;
+    if (isNarrow && (reply.path || reply.entity_ids.length)) {
+      document.querySelector(".main").scrollIntoView({ behavior: "smooth" });
+    }
+  }
+
+  function showAnswerPath(path) {
+    data.paths.push({ label: "Chat · " + path.title, view: path });
+    const index = data.paths.length - 1;
+    addLearnerOption(index);
+
+    getElement("learner").value = String(index);
+    getElement("roadmap-tab").hidden = false;
+    selectLearner(index);
+    showView("roadmap");
+  }
+
+  function addLearnerOption(index) {
+    const option = buildElement("option", null, data.paths[index].label);
+    option.value = String(index);
+    getElement("learner").append(option);
+  }
+
+  // A named node of a hidden kind shows again, so that every mark is in sight.
+  function showAnswerOnGraph(entityIds) {
+    entityIds.forEach(function (id) { kindsToHide.delete(nodesById.get(id).kind); });
+    renderFilters();
+
+    state.focusId = null;
+    showView("explorer");
+    queueGraphTask(function () {
+      return applyFilters().then(refreshStates).then(function () {
+        return state.wholeGraph.fitView({ when: "always" }, { duration: 300 });
+      });
+    });
+  }
+
+  function openChat() {
+    getElement("chat").classList.add("is-open");
+    const log = getElement("chat-log");
+    log.scrollTop = log.scrollHeight;
+  }
+
+  function closeChat() {
+    getElement("chat").classList.remove("is-open");
+  }
+
   getElement("theme").addEventListener("click", function () {
     applyTheme(!document.documentElement.classList.contains("dark"));
     redrawGraphs();
@@ -1333,15 +1501,32 @@
   showThemeState();
   renderFilters();
   renderInsights();
-  if (data.paths.length) {
-    const select = getElement("learner");
-    data.paths.forEach(function (path, index) {
-      const option = buildElement("option", null, path.label);
-      option.value = String(index);
-      select.append(option);
+  // Only the page that `serve` sends has a server to ask.
+  if (data.can_ask) {
+    state.conversationId = crypto.randomUUID();
+    document.querySelector(".app").classList.add("has-chat");
+    getElement("chat").hidden = false;
+    getElement("chat-form").addEventListener("submit", sendQuestion);
+
+    getElement("chat").addEventListener("focusin", openChat);
+    document.addEventListener("pointerdown", function (event) {
+      if (!getElement("chat").contains(event.target)) {
+        closeChat();
+      }
     });
+    getElement("chat").addEventListener("keydown", function (event) {
+      if (event.key === "Escape") {
+        closeChat();
+        getElement("chat-input").blur();
+      }
+    });
+  }
+
+  const select = getElement("learner");
+  select.addEventListener("change", function () { selectLearner(Number(select.value)); });
+  if (data.paths.length) {
+    data.paths.forEach(function (path, index) { addLearnerOption(index); });
     select.value = String(data.start_index);
-    select.addEventListener("change", function () { selectLearner(Number(select.value)); });
     selectLearner(data.start_index);
     showView("roadmap");
   } else {

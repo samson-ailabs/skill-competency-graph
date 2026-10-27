@@ -34,6 +34,9 @@ MAX_OFFERED_CANDIDATES = 3
 # An answer lists at most this many items of one kind; a path lists every step.
 MAX_LISTED_ITEMS = 5
 
+# The explorer server takes questions up to this many characters, which caps the cost of one.
+MAX_QUESTION_LENGTH = 500
+
 # The explorer shows this many of the most demanded skills, plus every skill tied with the
 # last of them, so that the cut never ranks equal skills by name.
 TOP_SKILL_COUNT = 10

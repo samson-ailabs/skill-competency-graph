@@ -5,8 +5,8 @@
 - `path`, `gaps` and `explore` take graph IDs or names, such as `ROL-01` or `"data scientist"`; case and punctuation in a name do not matter. A name that is not a full title stops the command. When the name is part of some titles, the error lists them.
 - `transfer` takes two of `Digital`, `Care` and `Green`, as written here.
 - `ask` takes a question in plain English and runs the natural-language layer. It needs `ANTHROPIC_API_KEY`, and its answers differ in wording between runs.
-- Every command prints JSON instead of text with `--json`.
-- A usage error exits with code 2. A missing service or key exits with code 1.
+- Every command except `serve` prints JSON instead of text with `--json`.
+- A usage error exits with code 2. A missing service or key, or a busy port, exits with code 1.
 
 The outputs below come from the provided dataset.
 
@@ -209,3 +209,18 @@ The **Graph** tab draws every sector, track, role, skill and course. That suits 
 The **Insights** tab sums up the graph: the most demanded skills, the role requirements across economies, the transferability labels and the course catalogue. A click on a skill name opens it in the Graph tab.
 
 ![The insights of the sample graph](images/explorer-insights.png)
+
+## serve
+
+Serves the explorer page on localhost, with a chat at the bottom of the page that answers questions as `ask` does. Like `ask`, it needs `ANTHROPIC_API_KEY`, and each question costs money.
+
+```console
+$ uv run skillgraph serve
+Serving the explorer at http://localhost:8000/; press Ctrl+C to stop.
+```
+
+`--port` sets another port, and `--no-open` does not open the browser. The page has the data of `explore` with its default options.
+
+On the Graph tab, an answer marks the nodes that its facts name. An answer with a learning path adds the path to the learner menu and opens it on the Roadmap tab. A follow-up question marks the candidate roles or skills, and the next message replies to it.
+
+The server answers only requests to `localhost` or `127.0.0.1` on its port, and only messages sent as JSON. Another site in the browser cannot ask questions through it, so it cannot spend the API key. The server keeps the conversations in memory until it stops.

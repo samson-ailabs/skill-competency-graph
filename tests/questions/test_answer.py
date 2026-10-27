@@ -44,6 +44,14 @@ def test_grounded_reply_gets_the_graph_names() -> None:
     assert not answer.is_fallback
 
 
+def test_answer_names_the_ids_of_its_facts_in_the_order_of_first_mention() -> None:
+    model = model_writing("[[R1]] needs two skills.")
+
+    answer = phrase_answer(model, "What does a data scientist need?", [REPORT], CATALOGUE_NAMES)
+
+    assert answer.entity_ids == ("R1", "K1", "K2")
+
+
 @pytest.mark.parametrize(
     "reply",
     [

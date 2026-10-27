@@ -1,15 +1,18 @@
-"""The command line: load and audit the data, run queries, answer questions, write the explorer."""
+"""The command line: load and audit the data, run queries, answer questions, show the explorer."""
 
 import json
 import os
 import tempfile
 from collections.abc import Generator, Mapping, Sequence
 from contextlib import contextmanager
+from functools import partial
+from http.server import HTTPServer
 from pathlib import Path
 from typing import Annotated, Any, NamedTuple, NoReturn, cast
 from uuid import uuid4
 
 import typer
+from langchain_core.language_models import BaseChatModel
 from langgraph.graph.state import CompiledStateGraph
 from neo4j import Driver
 from neo4j.exceptions import AuthError, ServiceUnavailable
@@ -25,12 +28,19 @@ from skillgraph.database.fetch import (
 )
 from skillgraph.database.ingest import fetch_counts, write_graph
 from skillgraph.domain import Economy, EntityKind, LearnerProfile
+from skillgraph.explorer.chat import Chat
 from skillgraph.explorer.insights import build_insights
 from skillgraph.explorer.page import render_explorer_page
 from skillgraph.explorer.path import PathView, build_path_view
+from skillgraph.explorer.server import build_server
 from skillgraph.llm import build_chat_model
 from skillgraph.queries.reports import PathReport
-from skillgraph.questions.answer import phrase_answer, phrase_clarification, phrase_refusal
+from skillgraph.questions.answer import (
+    Answer,
+    phrase_answer,
+    phrase_clarification,
+    phrase_refusal,
+)
 from skillgraph.questions.facts import build_fact_text, render_markdown_bold
 from skillgraph.questions.flow import ask_question, build_flow
 from skillgraph.questions.request import (
@@ -194,16 +204,8 @@ def explore(  # noqa: PLR0913 -- each parameter is one command-line option
     """Write a page to explore the graph and learners' paths, and open it in the browser."""
     options = _LearnerOptions(role, skills or [], current_role, profile, dataset)
     with _open_database() as driver:
-        nodes, relationships = fetch_graph_elements(driver)
-        paths, start_index = _build_learner_paths(driver, options)
+        explorer_input = _build_explorer_input(driver, options)
 
-    explorer_input = {
-        "nodes": nodes,
-        "relationships": relationships,
-        "insights": build_insights(nodes, relationships),
-        "paths": paths,
-        "start_index": start_index,
-    }
     if as_json:
         _print_json(explorer_input)
         return
@@ -223,6 +225,30 @@ def explore(  # noqa: PLR0913 -- each parameter is one command-line option
 
 
 @app.command()
+def serve(
+    port: Annotated[int, typer.Option(min=0, max=65535, help="The port on localhost.")] = 8000,
+    *,
+    open_page: Annotated[
+        bool, typer.Option("--open/--no-open", help="Open the page in the browser.")
+    ] = True,
+) -> None:
+    """Serve the explorer page on localhost, with a chat that answers questions in plain English."""
+    settings = Settings()
+    chat_model = _build_chat_model(settings)
+
+    with _open_database(settings) as driver:
+        page = _render_served_page(driver)
+        chat = _build_chat(driver, settings, chat_model)
+
+        try:
+            server = build_server(port, page, chat)
+        except OSError as error:
+            _fail(f"cannot listen on port {port}, which another program may hold ({error})")
+
+        _run_server(server, open_page=open_page)
+
+
+@app.command()
 def transfer(source: Economy, target: Economy, *, as_json: _JsonOption = False) -> None:
     """Print the skills of one economy that transfer best to another, with evidence."""
     if source == target:
@@ -238,10 +264,7 @@ def transfer(source: Economy, target: Economy, *, as_json: _JsonOption = False) 
 def ask(question: str, *, as_json: _JsonOption = False) -> None:
     """Answer a question in plain English, and ask back when a detail is missing or unclear."""
     settings = Settings()
-    try:
-        chat_model = build_chat_model(settings, CHAT_MODEL)
-    except ValueError as error:
-        _fail(str(error))
+    chat_model = _build_chat_model(settings)
 
     with _open_database(settings) as driver:
         names_by_kind = fetch_entity_names(driver)
@@ -269,6 +292,13 @@ def ask(question: str, *, as_json: _JsonOption = False) -> None:
         return
 
     typer.echo(answer.text)
+
+
+def _build_chat_model(settings: Settings) -> BaseChatModel:
+    try:
+        return build_chat_model(settings, CHAT_MODEL)
+    except ValueError as error:
+        _fail(str(error))
 
 
 def _converse(
@@ -306,6 +336,18 @@ def _run_learner_request(
         role_id=learner.role_id,
     )
     return run_request(driver, request)
+
+
+def _build_explorer_input(driver: Driver, options: _LearnerOptions) -> dict[str, object]:
+    nodes, relationships = fetch_graph_elements(driver)
+    paths, start_index = _build_learner_paths(driver, options)
+    return {
+        "nodes": nodes,
+        "relationships": relationships,
+        "insights": build_insights(nodes, relationships),
+        "paths": paths,
+        "start_index": start_index,
+    }
 
 
 def _create_page_file() -> Path:
@@ -426,6 +468,40 @@ def _find_id(
         message = f"{message}; did you mean: {candidates}?"
 
     raise typer.BadParameter(message)
+
+
+def _render_served_page(driver: Driver) -> str:
+    options = _LearnerOptions(role=None, skills=[], current_role=None, profile=None, dataset=None)
+    explorer_input = _build_explorer_input(driver, options) | {"can_ask": True}
+    return render_explorer_page(_to_plain(explorer_input))
+
+
+def _build_chat(driver: Driver, settings: Settings, chat_model: BaseChatModel) -> Chat:
+    names_by_kind = fetch_entity_names(driver)
+    catalogue_names = fetch_catalogue_names(driver)
+
+    def phrase(question: str, reports: Sequence[Report]) -> Answer:
+        return phrase_answer(chat_model, question, reports, catalogue_names)
+
+    return Chat(
+        flow=build_flow(chat_model, build_decision_client(settings), names_by_kind),
+        names_by_kind=names_by_kind,
+        run_request=partial(run_request, driver),
+        phrase_answer=phrase,
+    )
+
+
+def _run_server(server: HTTPServer, *, open_page: bool) -> None:
+    url = f"http://localhost:{server.server_port}/"
+    typer.echo(f"Serving the explorer at {url}; press Ctrl+C to stop.")
+    if open_page:
+        typer.launch(url)
+
+    with server:
+        try:
+            server.serve_forever()
+        except KeyboardInterrupt:
+            typer.echo("Stopped.")
 
 
 @contextmanager

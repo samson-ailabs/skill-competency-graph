@@ -56,6 +56,8 @@ class Answer(NamedTuple):
     text: str
     facts: str
     is_fallback: bool
+    # The graph IDs that the facts name, in the order of their first mention.
+    entity_ids: tuple[str, ...]
 
 
 def phrase_answer(
@@ -76,11 +78,12 @@ def phrase_answer(
     )
     reply = model.invoke([("system", render_prompt("phrase_answer", {})), ("user", answer_input)])
     facts_with_names = put_names(facts, names, render_name)
+    entity_ids = tuple(names)
     if is_grounded(reply.text, names, catalogue_names):
         reply_with_names = put_names(reply.text, names, render_name)
-        return Answer(reply_with_names, facts_with_names, is_fallback=False)
+        return Answer(reply_with_names, facts_with_names, is_fallback=False, entity_ids=entity_ids)
 
-    return Answer(facts_with_names, facts_with_names, is_fallback=True)
+    return Answer(facts_with_names, facts_with_names, is_fallback=True, entity_ids=entity_ids)
 
 
 def is_grounded(text: str, names: Mapping[str, str], catalogue_names: frozenset[str]) -> bool:

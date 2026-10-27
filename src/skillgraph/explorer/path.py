@@ -1,6 +1,7 @@
 """Turns a learning path into the step list and the nodes and edges that the explorer page draws."""
 
-from typing import Literal, NamedTuple
+from dataclasses import dataclass
+from typing import Literal
 
 from skillgraph.queries.reports import PathReport
 from skillgraph.questions.facts import ORDER_RULE, build_plan_caveats, build_step_reasons
@@ -9,7 +10,9 @@ NodeGroup = Literal["role", "required_step", "prerequisite_step", "suggestion", 
 EdgeGroup = Literal["requires", "hard", "soft", "teaches"]
 
 
-class ViewNode(NamedTuple):
+# The views are dataclasses so that pydantic writes them to JSON with their field names.
+@dataclass(frozen=True)
+class ViewNode:
     """One entity of the path on the page."""
 
     id: str
@@ -17,7 +20,8 @@ class ViewNode(NamedTuple):
     group: NodeGroup
 
 
-class ViewEdge(NamedTuple):
+@dataclass(frozen=True)
+class ViewEdge:
     """One relationship on the page, from the earlier entity to the later one."""
 
     start_id: str
@@ -25,7 +29,8 @@ class ViewEdge(NamedTuple):
     group: EdgeGroup
 
 
-class ViewStep(NamedTuple):
+@dataclass(frozen=True)
+class ViewStep:
     """One step of the path as the page lists it: why it is there and how to learn it."""
 
     skill_id: str
@@ -34,7 +39,8 @@ class ViewStep(NamedTuple):
     courses: list[str]
 
 
-class PathView(NamedTuple):
+@dataclass(frozen=True)
+class PathView:
     """The learning path as a list of steps and as nodes and edges to draw."""
 
     title: str
