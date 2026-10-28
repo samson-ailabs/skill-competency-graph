@@ -34,10 +34,24 @@ def build_stub_client(
 
     def answer(request: httpx.Request) -> httpx.Response:
         requests.append(json.loads(request.content))
-        answers = {
-            name: {"type": "choice", "probabilities": probabilities}
-            for name, probabilities in probabilities_by_name.items()
-        }
-        return httpx.Response(200, json={"answers": answers})
+        return _build_response(probabilities_by_name)
 
     return httpx.Client(base_url="https://jev.test", transport=httpx.MockTransport(answer))
+
+
+def build_sequence_client(answers: list[dict[str, dict[str, float]]]) -> httpx.Client:
+    """Returns a decision model client that gives the answers in order, one for each request."""
+    remaining_answers = list(answers)
+
+    def answer(_: httpx.Request) -> httpx.Response:
+        return _build_response(remaining_answers.pop(0))
+
+    return httpx.Client(base_url="https://jev.test", transport=httpx.MockTransport(answer))
+
+
+def _build_response(probabilities_by_name: dict[str, dict[str, float]]) -> httpx.Response:
+    answers = {
+        name: {"type": "choice", "probabilities": probabilities}
+        for name, probabilities in probabilities_by_name.items()
+    }
+    return httpx.Response(200, json={"answers": answers})

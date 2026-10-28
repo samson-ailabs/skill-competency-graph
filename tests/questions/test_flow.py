@@ -4,7 +4,7 @@ from uuid import uuid4
 
 import pytest
 from pydantic import SecretStr
-from stubs import StubModel, build_stub_client, build_stub_model
+from stubs import StubModel, build_sequence_client, build_stub_client, build_stub_model
 
 from skillgraph.config import Settings
 from skillgraph.domain import EntityKind
@@ -27,6 +27,7 @@ NAMES: dict[EntityKind, dict[str, str]] = {
         "R2": "FinTech Data Analyst",
         "R3": "Health Data Analyst",
         "R4": "Data Scientist",
+        "R5": "AI / Machine Learning Engineer",
     },
     "skill": {"K1": "Python Programming", "K2": "SQL & Database Management"},
 }
@@ -113,14 +114,132 @@ def test_reply_that_picks_no_candidate_is_parsed_with_the_question() -> None:
     assert outcomes[-1] == RoleSkillsRequest(role_id="R4")
     [_, (_, follow_up)] = model.calls[1]
     assert "neither, a data scientist" in follow_up
+    assert "FinTech Data Analyst or Health Data Analyst" in follow_up
 
 
-def test_too_many_clarifications_end_in_not_understood() -> None:
-    model = build_stub_model(MISSING_ROLE, MISSING_ROLE, MISSING_ROLE)
+def test_replies_that_pick_a_candidate_do_not_count_to_the_limit() -> None:
+    model = build_stub_model(
+        {
+            "kind": "learning_path",
+            "skills": ["Python", "SQL"],
+            "current_role": None,
+            "role": "AI Engineer",
+        }
+    )
+    question = "I know Python and SQL. What's the fastest path to becoming an AI Engineer?"
+
+    outcomes = converse(model, question, "yes", "yes", "yes")
+
+    assert outcomes[-1] == LearningPathRequest(skill_ids=("K1", "K2"), role_id="R5")
+    assert len(model.calls) == 1
+
+
+def test_reply_parsed_again_with_the_follow_up_question_can_settle_names() -> None:
+    def learning_path(skills: list[str], role: str) -> dict[str, Any]:
+        return {"kind": "learning_path", "skills": skills, "current_role": None, "role": role}
+
+    model = build_stub_model(
+        learning_path(["Python", "SQL"], "AI Engineer"),
+        learning_path(["Python", "SQL"], "AI / Machine Learning Engineer"),
+        learning_path(["Python Programming", "SQL"], "AI / Machine Learning Engineer"),
+        learning_path(
+            ["Python Programming", "SQL & Database Management"], "AI / Machine Learning Engineer"
+        ),
+    )
+    replies = ["exactly", "exactly", "exactly"]
+
+    outcomes = converse(model, "I know Python and SQL. Path to AI Engineer?", *replies)
+
+    assert outcomes[-1] == LearningPathRequest(skill_ids=("K1", "K2"), role_id="R5")
+
+
+@pytest.mark.parametrize(
+    ("intents", "refusal"),
+    [
+        ([MISSING_ROLE, MISSING_ROLE, MISSING_ROLE], Refusal(reason="not_understood")),
+        (
+            [{"kind": "role_skills", "role": name} for name in ("zzz", "qqq", "www")],
+            Refusal(reason="not_found"),
+        ),
+        (
+            [
+                {"kind": "learning_path", "skills": [skill], "current_role": None, "role": "zzz"}
+                for skill in ("Python Programming", "python programming", "PYTHON PROGRAMMING")
+            ],
+            Refusal(reason="not_found"),
+        ),
+    ],
+    ids=["same clarification", "new unknown name each time", "matched name worded anew"],
+)
+def test_too_many_unsettled_replies_end_the_conversation(
+    intents: list[dict[str, Any]], refusal: Refusal
+) -> None:
+    model = build_stub_model(*intents)
 
     outcomes = converse(model, "What should I learn?", "dunno", "no idea")
 
-    assert outcomes[-1] == Refusal(reason="not_understood")
+    assert outcomes[-1] == refusal
+
+
+def test_rejected_candidate_is_not_offered_again() -> None:
+    model = build_stub_model(*[{"kind": "role_skills", "role": "AI Engineer"}] * 2)
+
+    outcomes = converse(model, "What does an AI Engineer need?", "no")
+
+    assert outcomes == [
+        Clarification(
+            reason="ambiguous_role",
+            mention="AI Engineer",
+            entity_kind="role",
+            candidate_ids=("R5",),
+        ),
+        Clarification(reason="unknown_role", mention="AI Engineer", entity_kind="role"),
+    ]
+
+
+def test_rejection_holds_when_the_llm_changes_the_case_of_the_name() -> None:
+    model = build_stub_model(
+        {"kind": "role_skills", "role": "AI Engineer"},
+        {"kind": "role_skills", "role": "ai engineer"},
+    )
+
+    outcomes = converse(model, "What does an AI Engineer need?", "no")
+
+    assert outcomes[-1] == Clarification(
+        reason="unknown_role", mention="ai engineer", entity_kind="role"
+    )
+
+
+def test_rejection_does_not_count_to_the_limit() -> None:
+    model = build_stub_model(
+        *[{"kind": "role_skills", "role": "AI Engineer"}] * 2,
+        {"kind": "role_skills", "role": "AI fullstack engineer"},
+    )
+
+    outcomes = converse(model, "What does an AI Engineer need?", "no", "AI fullstack engineer")
+
+    assert outcomes[-1] == Clarification(
+        reason="unknown_role", mention="AI fullstack engineer", entity_kind="role"
+    )
+
+
+def test_model_match_that_the_learner_rejected_is_not_taken() -> None:
+    # The model is unsure first, then sure of the candidate that the learner turned down.
+    client = build_sequence_client(
+        [
+            {"mention_0": {"R5": 0.5, NO_MATCH: 0.5}},
+            {"mention_0": {"R5": 0.97, NO_MATCH: 0.03}},
+        ]
+    )
+    model = build_stub_model(*[{"kind": "role_skills", "role": "AI Engineer"}] * 2)
+    flow = build_flow(model, client, NAMES)
+
+    ask_question(flow, "one", "What does an AI Engineer need?")
+    outcome = ask_question(flow, "one", "no")
+
+    assert outcome == Clarification(
+        reason="unknown_role", mention="AI Engineer", entity_kind="role"
+    )
 
 
 def test_new_question_after_an_answer_starts_over() -> None:

@@ -1,11 +1,13 @@
 ---
 name: follow_up
-version: "1"
+version: "2"
 description: Joins a learner's answer to a clarification with the question that it completes.
 input:
   schema:
     question: string
+    follow_up: string
     reply: string
 ---
 {{question}}
-The learner's answer to a follow-up question: {{reply}}
+Follow-up question: {{follow_up}}
+The learner's answer: {{reply}}

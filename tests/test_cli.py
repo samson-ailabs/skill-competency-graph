@@ -1,4 +1,5 @@
 import json
+import logging
 from pathlib import Path
 
 import pytest
@@ -7,6 +8,22 @@ from typer.testing import CliRunner
 from skillgraph.cli import app
 
 RUNNER = CliRunner()
+
+
+def shows_warnings(*options: str, dataset_path: Path) -> bool:
+    try:
+        RUNNER.invoke(app, [*options, "audit", str(dataset_path)])
+        return logging.getLogger("skillgraph.questions.resolve").isEnabledFor(logging.WARNING)
+    finally:
+        logging.getLogger("skillgraph").setLevel(logging.NOTSET)
+
+
+def test_warnings_are_hidden_by_default(dataset_path: Path) -> None:
+    assert not shows_warnings(dataset_path=dataset_path)
+
+
+def test_verbose_shows_warnings(dataset_path: Path) -> None:
+    assert shows_warnings("--verbose", dataset_path=dataset_path)
 
 
 def test_audit_prints_the_findings(dataset_path: Path) -> None:

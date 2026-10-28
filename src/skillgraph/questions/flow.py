@@ -15,6 +15,7 @@ from langgraph.types import Command, interrupt
 from pydantic import BaseModel, ConfigDict
 
 from skillgraph.domain import EntityKind
+from skillgraph.questions.answer import phrase_clarification
 from skillgraph.questions.intent import (
     ClarificationIntent,
     CourseSuggestionIntent,
@@ -37,14 +38,20 @@ from skillgraph.questions.request import (
     RoleSkillsRequest,
     TransferabilityRequest,
 )
-from skillgraph.questions.resolve import Mention, Resolution, choose_candidate, resolve_mentions
+from skillgraph.questions.resolve import (
+    Mention,
+    Resolution,
+    choose_candidate,
+    is_rejection,
+    resolve_mentions,
+)
 from skillgraph.questions.templates import render_prompt
-from skillgraph.tuning import MAX_CLARIFICATIONS
+from skillgraph.tuning import MAX_UNSETTLED_REPLIES
 
 _NamingIntent = RoleSkillsIntent | LearningPathIntent | GapAnalysisIntent | CourseSuggestionIntent
 
 
-class _MentionMatch(BaseModel):
+class _MentionEntity(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid")
 
     entity_kind: EntityKind
@@ -55,14 +62,18 @@ class _MentionMatch(BaseModel):
 class _State(TypedDict, total=False):
     question: str
     intent: Intent
-    mention_matches: list[_MentionMatch]
-    clarifications: int
+    mention_matches: list[_MentionEntity]
+    # The candidates that the learner turned down; the system does not offer them again.
+    rejections: list[_MentionEntity]
+    unsettled_replies: int
+    # The number of matched entities and rejections when a reply goes to parse; None otherwise.
+    settled_count_before_reply: int | None
     outcome: Outcome
 
 
 # The checkpointer reads back only these types; any other model comes back as a plain dict.
 _STATE_TYPES: list[type[BaseModel]] = [
-    _MentionMatch,
+    _MentionEntity,
     Clarification,
     Refusal,
     *get_args(Request),
@@ -80,17 +91,22 @@ class _Steps:
         return {"intent": parse_question(self.parse_model, state["question"])}
 
     def resolve(self, state: _State) -> _State:
-        outcome, mention_matches = _resolve(
-            state["question"],
-            state["intent"],
-            state["mention_matches"],
-            self.names_by_kind,
-            self.decision_client,
-        )
-        if isinstance(outcome, Clarification) and state["clarifications"] >= MAX_CLARIFICATIONS:
-            outcome = Refusal(reason="not_understood")
+        outcome, mention_matches = _resolve(state, self.names_by_kind, self.decision_client)
 
-        return {"outcome": outcome, "mention_matches": mention_matches}
+        unsettled_replies = state["unsettled_replies"]
+        settled_count = _count_settled(mention_matches, state["rejections"])
+        if settled_count == state["settled_count_before_reply"]:
+            unsettled_replies += 1
+
+        if isinstance(outcome, Clarification) and unsettled_replies >= MAX_UNSETTLED_REPLIES:
+            outcome = _build_refusal(outcome)
+
+        return {
+            "outcome": outcome,
+            "mention_matches": mention_matches,
+            "unsettled_replies": unsettled_replies,
+            "settled_count_before_reply": None,
+        }
 
     # On resume the node runs again from its start, so no service call before the interrupt.
     def ask(self, state: _State) -> Command[Literal["parse", "resolve"]]:
@@ -99,21 +115,38 @@ class _Steps:
             raise TypeError(f"ask needs a clarification, not {type(clarification).__name__}")
 
         reply = str(interrupt(clarification))
-        clarifications = state["clarifications"] + 1
+        is_rejection_reply = is_rejection(reply)
 
-        mention_match = _match_reply(clarification, reply, self.names_by_kind, self.decision_client)
+        # A plain "no" picks nothing, so the decision model need not read it.
+        mention_match = None
+        if not is_rejection_reply:
+            mention_match = _match_reply(
+                clarification, reply, self.names_by_kind, self.decision_client
+            )
+
         if mention_match is not None:
             return Command(
-                update={
-                    "mention_matches": [*state["mention_matches"], mention_match],
-                    "clarifications": clarifications,
-                },
+                update={"mention_matches": [*state["mention_matches"], mention_match]},
                 goto="resolve",
             )
 
-        question = render_prompt("follow_up", {"question": state["question"], "reply": reply})
+        follow_up = phrase_clarification(clarification, self.names_by_kind)
+        question = render_prompt(
+            "follow_up", {"question": state["question"], "follow_up": follow_up, "reply": reply}
+        )
+
+        settled_count = _count_settled(state["mention_matches"], state["rejections"])
+        rejections = state["rejections"]
+        if is_rejection_reply:
+            rejections = [*rejections, *_build_rejections(clarification)]
+
         return Command(
-            update={"question": question, "clarifications": clarifications}, goto="parse"
+            update={
+                "question": question,
+                "rejections": rejections,
+                "settled_count_before_reply": settled_count,
+            },
+            goto="parse",
         )
 
 
@@ -149,7 +182,16 @@ def ask_question(
     if flow.get_state(config).interrupts:
         state = flow.invoke(Command(resume=text), config)
     else:
-        state = flow.invoke({"question": text, "mention_matches": [], "clarifications": 0}, config)
+        state = flow.invoke(
+            {
+                "question": text,
+                "mention_matches": [],
+                "rejections": [],
+                "unsettled_replies": 0,
+                "settled_count_before_reply": None,
+            },
+            config,
+        )
 
     interrupts = state.get("__interrupt__")
     if interrupts:
@@ -167,13 +209,29 @@ def _next_step(state: _State) -> str:
     return END
 
 
+def _count_settled(mention_matches: list[_MentionEntity], rejections: list[_MentionEntity]) -> int:
+    # Two wordings of one name point to the same entity, so count entities, not mentions. Each
+    # rejected entity is ruled out for good, so it counts as settled too.
+    entities = {(match.entity_kind, match.entity_id) for match in mention_matches}
+    rejected_entities = {(rejection.entity_kind, rejection.entity_id) for rejection in rejections}
+    return len(entities) + len(rejected_entities)
+
+
+def _build_refusal(clarification: Clarification) -> Refusal:
+    if clarification.reason in ("unknown_role", "unknown_skill"):
+        return Refusal(reason="not_found")
+
+    return Refusal(reason="not_understood")
+
+
 def _resolve(
-    question: str,
-    intent: Intent,
-    mention_matches: list[_MentionMatch],
+    state: _State,
     names_by_kind: Mapping[EntityKind, Mapping[str, str]],
     decision_client: httpx.Client | None,
-) -> tuple[Outcome, list[_MentionMatch]]:
+) -> tuple[Outcome, list[_MentionEntity]]:
+    intent = state["intent"]
+    mention_matches = state["mention_matches"]
+
     match intent:
         case OutOfScopeIntent():
             return Refusal(reason="out_of_scope"), mention_matches
@@ -184,7 +242,7 @@ def _resolve(
         case TransferabilityIntent():
             return _build_transferability(intent), mention_matches
 
-    return _resolve_names(question, intent, mention_matches, names_by_kind, decision_client)
+    return _resolve_names(state, intent, names_by_kind, decision_client)
 
 
 def _build_transferability(intent: TransferabilityIntent) -> Outcome:
@@ -200,15 +258,14 @@ def _build_transferability(intent: TransferabilityIntent) -> Outcome:
 
 
 def _resolve_names(
-    question: str,
+    state: _State,
     intent: _NamingIntent,
-    mention_matches: list[_MentionMatch],
     names_by_kind: Mapping[EntityKind, Mapping[str, str]],
     decision_client: httpx.Client | None,
-) -> tuple[Outcome, list[_MentionMatch]]:
+) -> tuple[Outcome, list[_MentionEntity]]:
     ids_by_mention = {
         Mention(mention_match.entity_kind, mention_match.mention): mention_match.entity_id
-        for mention_match in mention_matches
+        for mention_match in state["mention_matches"]
     }
     entity_ids: dict[Mention, str] = {}
     open_mentions: list[Mention] = []
@@ -218,16 +275,17 @@ def _resolve_names(
         else:
             open_mentions.append(mention)
 
-    mention_matches = list(mention_matches)
+    mention_matches = list(state["mention_matches"])
     open_resolutions: list[Resolution] = []
-    for resolution in resolve_mentions(question, open_mentions, names_by_kind, decision_client):
+    resolutions = resolve_mentions(state["question"], open_mentions, names_by_kind, decision_client)
+    for resolution in _drop_rejections(resolutions, state["rejections"]):
         if resolution.entity_id is None:
             open_resolutions.append(resolution)
             continue
 
         entity_ids[resolution.mention] = resolution.entity_id
         mention_matches.append(
-            _MentionMatch(
+            _MentionEntity(
                 entity_kind=resolution.mention.kind,
                 mention=resolution.mention.text,
                 entity_id=resolution.entity_id,
@@ -238,6 +296,37 @@ def _resolve_names(
         return _build_clarification(open_resolutions[0]), mention_matches
 
     return _build_request(intent, entity_ids), mention_matches
+
+
+def _drop_rejections(
+    resolutions: list[Resolution], rejections: list[_MentionEntity]
+) -> list[Resolution]:
+    # The LLM parses the question again after each reply and can change the case of a name.
+    rejection_ids_by_mention: dict[Mention, set[str]] = {}
+    for rejection in rejections:
+        mention = _fold_case(Mention(rejection.entity_kind, rejection.mention))
+        rejection_ids_by_mention.setdefault(mention, set()).add(rejection.entity_id)
+
+    resolutions_left = []
+    for resolution in resolutions:
+        rejection_ids = rejection_ids_by_mention.get(_fold_case(resolution.mention), set())
+        resolutions_left.append(_drop_ids(resolution, rejection_ids))
+
+    return resolutions_left
+
+
+def _fold_case(mention: Mention) -> Mention:
+    return Mention(mention.kind, mention.text.casefold())
+
+
+def _drop_ids(resolution: Resolution, entity_ids: set[str]) -> Resolution:
+    if resolution.entity_id in entity_ids:
+        return resolution._replace(entity_id=None, candidate_ids=())
+
+    candidate_ids = tuple(
+        entity_id for entity_id in resolution.candidate_ids if entity_id not in entity_ids
+    )
+    return resolution._replace(candidate_ids=candidate_ids)
 
 
 def _mentions_of(intent: _NamingIntent) -> list[Mention]:
@@ -314,7 +403,7 @@ def _match_reply(
     reply: str,
     names_by_kind: Mapping[EntityKind, Mapping[str, str]],
     decision_client: httpx.Client | None,
-) -> _MentionMatch | None:
+) -> _MentionEntity | None:
     # Only for the types: a clarification with candidates always has a mention and a kind.
     kind = clarification.entity_kind
     mention_text = clarification.mention
@@ -330,4 +419,17 @@ def _match_reply(
     if entity_id is None:
         return None
 
-    return _MentionMatch(entity_kind=kind, mention=mention_text, entity_id=entity_id)
+    return _MentionEntity(entity_kind=kind, mention=mention_text, entity_id=entity_id)
+
+
+def _build_rejections(clarification: Clarification) -> list[_MentionEntity]:
+    # Only for the types: a clarification without a kind or a mention offers no candidates.
+    kind = clarification.entity_kind
+    mention = clarification.mention
+    if kind is None or mention is None:
+        return []
+
+    return [
+        _MentionEntity(entity_kind=kind, mention=mention, entity_id=entity_id)
+        for entity_id in clarification.candidate_ids
+    ]

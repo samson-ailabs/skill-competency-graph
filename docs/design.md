@@ -71,7 +71,7 @@ A skill of one economy ranks by the share of the other economy's roles that requ
 
 ### Names resolve only to names in the graph
 
-Learners write names such as "data viz" or "Python" that are not skill titles. After an exact match, a decision model chooses. Such a model reads text like an LLM, but it returns only one of the graph's names, so it cannot invent a skill. Fuzzy text matching cannot map a tool to a skill, and an LLM that rewrites the name guessed "Data Analytics" for "analytics". The cost: the decision model, TypeSafe's Jev, is in early access with its own API key. Without the key, the system asks the learner about every name that is not an exact title. ([ADR-0009](adr/0009-resolve-names-with-a-decision-model-over-candidates.md))
+Learners write names such as "data viz" or "Python" that are not skill titles. After an exact match, a decision model chooses. Such a model reads text like an LLM, but it returns only one of the graph's names, so it cannot invent a skill. Fuzzy text matching cannot map a tool to a skill, and an LLM that rewrites the name guessed "Data Analytics" for "analytics". The cost: the decision model, TypeSafe's Jev, is in early access with its own API key. Without the key, the system asks the learner about every name that is not an exact title. When exactly one title contains the name, a "yes" accepts it. ([ADR-0009](adr/0009-resolve-names-with-a-decision-model-over-candidates.md))
 
 ### The LLM fills in a form; code runs the query
 

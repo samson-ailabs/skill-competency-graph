@@ -22,10 +22,10 @@ Chosen option: "A fixed LangGraph workflow". LangGraph separates workflows, wher
 
 * **Steps.** The workflow has three nodes: parse, resolve and ask. After resolve, a conditional edge goes to ask when the outcome is a clarification, and otherwise ends the run. After ask, the run goes back to resolve when the reply picks a candidate, and to parse for any other reply. Code decides every edge.
 * **The pause.** The ask node calls the interrupt once and passes the clarification to the caller. On resume, LangGraph runs the node again from its start. So nothing before the interrupt calls a service.
-* **The reply.** When the clarification offers candidates, code tries to match the reply to one of them. It picks a candidate when all words of the reply lie in that one name, such as "health". It does not match a reply with words outside one name, because the reply can name a candidate to reject it. Otherwise, the decision model chooses among the offered candidates only (ADR-0009). When nothing picks a candidate, or the clarification has none, the reply joins the question, and the LLM parses the question again.
-* **Mention matches.** A mention that resolves stays in the state with its ID. A later clarification turn does not resolve it again.
-* **A limit.** After a fixed number of clarifications for one question, the system stops asking and says that it did not understand. The number is a named setting.
-* **The state.** The state holds the question and a count of clarifications. It also holds validated pydantic models for the intent, the mention matches and the outcome. The serializer must list these model types; it reads an unlisted type back as a plain dict.
+* **The reply.** When the clarification offers candidates, code tries to match the reply to one of them. It picks a candidate when all words of the reply lie in that one name, such as "health". It does not match a reply with words outside one name, because the reply can name a candidate to reject it. When the clarification offers one candidate, a "yes" picks it. A plain "no" or "neither" picks no candidate. Otherwise, the decision model chooses among the offered candidates only (ADR-0009). When nothing picks a candidate, or the clarification has none, the reply and the follow-up question join the question. The LLM then parses the joined question again.
+* **Mention matches.** A mention that resolves stays in the state with its ID. A later clarification turn does not resolve it again. Candidates that a plain "no" or "neither" rejects stay in the state too. The system does not offer them again for that mention.
+* **A limit.** After a fixed number of replies that settle nothing, the system stops asking. It says that the graph has no such name when the last clarification asks about an unknown role or skill. Otherwise it says that it did not understand. A reply settles nothing when no further entity matches and it rejects no candidate. The number is a named setting.
+* **The state.** The state holds the question, the rejected candidates and a count of the replies that settle nothing. It also holds validated pydantic models for the intent, the mention matches and the outcome. The serializer must list these model types; it reads an unlisted type back as a plain dict.
 * **The end.** The workflow ends with a request that holds graph IDs, or with a refusal. The caller then runs the query for a request. Thus the state never holds query results, and the workflow tests need no database.
 
 ### Consequences
@@ -35,7 +35,7 @@ Chosen option: "A fixed LangGraph workflow". LangGraph separates workflows, wher
 * Good, because a request has the field names of the labelled questions, so the evaluation compares requests directly. Clarifications and refusals need a small mapping to the labels.
 * Bad, because LangGraph is a dependency with its own release cycle for a flow of three steps.
 * Bad, because the checkpointer keeps the state in memory. A conversation ends with its process, and memory grows with each conversation. A service with several workers needs a persistent checkpointer, such as the Postgres one that LangGraph provides.
-* Bad, because the LLM parses a reply together with the question. A long exchange can confuse the parse; the limit on clarifications keeps the exchange short.
+* Bad, because the LLM parses a reply together with the question. A long exchange can confuse the parse; the limit stops an exchange that makes no progress.
 
 ## More Information
 

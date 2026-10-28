@@ -22,6 +22,10 @@ from skillgraph.tuning import (
 
 NO_MATCH = "no_match"
 _JEV_URL = "https://api.typesafe.ai/v1"
+_YES_WORDS = frozenset({"yes", "y", "yeah", "yep", "yup", "sure", "ok", "okay", "correct"})
+# Words that can stand next to a yes without changing it, as in "yes please, that one".
+_FILLER_WORDS = frozenset({"please", "that", "this", "one", "it", "is"})
+_NO_WORDS = frozenset({"no", "n", "nope", "not", "neither", "none", "wrong"})
 _LOGGER = logging.getLogger(__name__)
 
 
@@ -33,7 +37,7 @@ class Mention(NamedTuple):
 
 
 class Resolution(NamedTuple):
-    """The ID that a mention names; without one, candidates if ambiguous, none if unknown."""
+    """The ID that a mention names; without one, the candidates to offer, or none if unknown."""
 
     mention: Mention
     entity_id: str | None
@@ -87,18 +91,17 @@ def resolve_mentions(
             resolutions[mention] = Resolution(mention, exact_ids[0], ())
             continue
 
+        # Until the model answers, a single title that contains the name is offered, not taken.
         containing_ids = find_containing_ids(mention.text, names)
+        resolutions[mention] = Resolution(mention, None, tuple(containing_ids))
         if len(containing_ids) > 1:
-            resolutions[mention] = Resolution(mention, None, tuple(containing_ids))
             continue
 
         open_mentions.append(mention)
 
     answers = _ask_about_mentions(question, open_mentions, names_by_kind, client)
     for mention, probabilities in zip(open_mentions, answers, strict=True):
-        if probabilities is None:
-            resolutions[mention] = Resolution(mention, None, ())
-        else:
+        if probabilities is not None:
             resolutions[mention] = decide_resolution(mention, probabilities)
 
     return [resolutions[mention] for mention in mentions]
@@ -129,6 +132,10 @@ def choose_candidate(
     client: httpx.Client | None,
 ) -> str | None:
     """Returns the ID of the offered candidate that the learner's reply picks, or None."""
+    yes_id = _find_yes_id(reply, candidate_names)
+    if yes_id is not None:
+        return yes_id
+
     # A reply can name a candidate only to reject it, so only a reply whose words all lie in
     # one name picks it.
     reply_ids = find_containing_ids(reply, candidate_names)
@@ -154,6 +161,13 @@ def choose_candidate(
     return decide_resolution(mention, answers[0]).entity_id
 
 
+def is_rejection(reply: str) -> bool:
+    """Returns whether the reply rejects the offered candidates, as "no" or "neither" does."""
+    # Any other word, as in "not sure" or "not that one", changes what the reply means.
+    reply_words = set(_words(reply))
+    return bool(reply_words) and reply_words <= _NO_WORDS
+
+
 def find_exact_ids(text: str, names: Mapping[str, str]) -> list[str]:
     """Returns the IDs whose name has the same words as the text, ignoring case and punctuation."""
     words = _words(text)
@@ -170,6 +184,22 @@ def find_containing_ids(text: str, names: Mapping[str, str]) -> list[str]:
         return []
 
     return sorted(entity_id for entity_id, name in names.items() if words <= set(_words(name)))
+
+
+def _find_yes_id(reply: str, candidate_names: Mapping[str, str]) -> str | None:
+    if len(candidate_names) != 1:
+        return None
+
+    [(candidate_id, candidate_name)] = candidate_names.items()
+    reply_words = set(_words(reply))
+    if not reply_words & _YES_WORDS:
+        return None
+
+    # Any other word, such as "not" or "but", can turn the reply into a rejection.
+    if not reply_words <= _YES_WORDS | _FILLER_WORDS | set(_words(candidate_name)):
+        return None
+
+    return candidate_id
 
 
 def _words(name: str) -> list[str]:

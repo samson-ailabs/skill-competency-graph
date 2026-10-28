@@ -1,6 +1,7 @@
 """The command line: load and audit the data, run queries, answer questions, show the explorer."""
 
 import json
+import logging
 import os
 import tempfile
 from collections.abc import Generator, Mapping, Sequence
@@ -125,6 +126,17 @@ class _Learner(NamedTuple):
 class _LearnerPath(NamedTuple):
     label: str
     view: PathView
+
+
+@app.callback()
+def configure(
+    *,
+    verbose: Annotated[
+        bool, typer.Option("--verbose", help="Show warnings, such as a failed model call.")
+    ] = False,
+) -> None:
+    """Set how much the commands log."""
+    logging.getLogger("skillgraph").setLevel(logging.WARNING if verbose else logging.ERROR)
 
 
 @app.command()

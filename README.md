@@ -42,7 +42,7 @@ make ingest            # load the dataset into Neo4j; safe to run again
 The API keys:
 
 - Only `ask`, `serve` and the evaluation need `ANTHROPIC_API_KEY`. Every other command works without it.
-- `TYPESAFE_API_KEY`, for the [Jev decision model](https://docs.typesafe.ai), is optional but recommended. Without it, the system asks the learner about every name that is not an exact title, such as "Python" for Python Programming.
+- `TYPESAFE_API_KEY`, for the [Jev decision model](https://docs.typesafe.ai), is optional but recommended. Without it, the system asks about every name that is not an exact title. When exactly one title contains the name, a "yes" accepts it.
 
 Try it with `uv run skillgraph explore`, which opens the explorer page, or with the examples under [Usage](#usage).
 
@@ -130,7 +130,7 @@ Here is how the Care-related digital skills rank, starting with the strongest tr
 ...
 ```
 
-The answers differ in wording between runs, because an LLM phrases them. The second answer needs `TYPESAFE_API_KEY`: without it, `ask` first asks which skill "Python" and which role "AI Engineer" mean. The [command reference](docs/cli.md#ask) shows the full answers, and a question that gets a follow-up question first.
+The answers differ in wording between runs, because an LLM phrases them. Without `TYPESAFE_API_KEY`, the second question first asks the learner to confirm "AI Engineer", "Python" and "SQL". The [command reference](docs/cli.md#ask) shows the full answers, and a question that gets a follow-up question first.
 
 ### Explore the graph
 
@@ -155,7 +155,7 @@ flowchart TB
     ask -.->|reply adds details| parse
 ```
 
-The limit caps the number of clarifications for one question; after it, the system stops asking and says that it did not understand.
+The limit caps the replies that settle nothing; after it, the system stops asking.
 
 - **The graph follows the Skills Framework, not the sample.** Each source loads into one domain model, which maps to a Neo4j property graph ([ADR-0001](docs/adr/0001-separate-source-format-from-domain-model.md), [ADR-0002](docs/adr/0002-base-domain-model-on-skills-framework.md), [ADR-0003](docs/adr/0003-map-the-domain-to-a-neo4j-property-graph.md)).
 - **The LLM parses; code decides.** The LLM turns a question into a typed intent and never writes a query ([ADR-0010](docs/adr/0010-parse-questions-into-typed-intents-for-fixed-queries.md)). A fixed LangGraph workflow pauses for a clarification and continues with the learner's reply ([ADR-0011](docs/adr/0011-run-the-conversation-as-a-fixed-langgraph-workflow.md)).

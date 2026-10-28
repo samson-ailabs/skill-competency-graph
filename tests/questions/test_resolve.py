@@ -15,6 +15,7 @@ from skillgraph.questions.resolve import (
     build_decision_client,
     choose_candidate,
     decide_resolution,
+    is_rejection,
     resolve_mentions,
 )
 from skillgraph.tuning import DECISION_RETRIES
@@ -54,13 +55,15 @@ def test_word_inside_several_titles_is_ambiguous_without_the_model() -> None:
     ]
 
 
-# "python" lies inside one title only, so it is not ambiguous; the model must decide.
-@pytest.mark.parametrize("mention", [K8S, Mention("skill", "python")])
-def test_name_that_titles_cannot_settle_resolves_to_nothing_without_the_model(
-    mention: Mention,
-) -> None:
+def test_name_inside_no_title_resolves_to_nothing_without_the_model() -> None:
+    assert resolve_mentions(QUESTION, [K8S], NAMES, client=None) == [Resolution(K8S, None, ())]
+
+
+def test_name_inside_one_title_offers_it_without_the_model() -> None:
+    mention = Mention("skill", "python")
+
     assert resolve_mentions(QUESTION, [mention], NAMES, client=None) == [
-        Resolution(mention, None, ())
+        Resolution(mention, None, ("K1",))
     ]
 
 
@@ -116,6 +119,24 @@ def test_model_without_a_valid_answer_leaves_the_name_to_a_clarification(
     )
 
     assert resolve_mentions(QUESTION, [K8S], NAMES, client) == [Resolution(K8S, None, ())]
+
+
+def test_name_inside_one_title_still_goes_to_the_model() -> None:
+    python = Mention("skill", "python")
+    client = build_stub_client({"mention_0": {"K1": 0.97, NO_MATCH: 0.03}}, [])
+
+    assert resolve_mentions(QUESTION, [python], NAMES, client) == [Resolution(python, "K1", ())]
+
+
+def test_model_without_a_valid_answer_still_offers_the_one_containing_title() -> None:
+    client = httpx.Client(
+        base_url="https://jev.test", transport=httpx.MockTransport(lambda _: httpx.Response(503))
+    )
+    python = Mention("skill", "python")
+
+    assert resolve_mentions(QUESTION, [python], NAMES, client) == [
+        Resolution(python, None, ("K1",))
+    ]
 
 
 def test_dropped_connection_is_tried_again() -> None:
@@ -196,6 +217,38 @@ def test_reply_inside_one_candidate_name_picks_it_without_the_model(reply: str) 
 
     assert entity_id == "R3"
     assert requests == []
+
+
+@pytest.mark.parametrize(
+    "reply", ["yes", "Yes!", "yep", "yes please", "yes, that one", "ok, Python Programming"]
+)
+def test_yes_picks_the_one_offered_candidate(reply: str) -> None:
+    python = Mention("skill", "python")
+
+    assert choose_candidate(python, {"K1": "Python Programming"}, reply, None) == "K1"
+
+
+@pytest.mark.parametrize("reply", ["ok, but not Python Programming", "please", "that one"])
+def test_reply_without_a_plain_yes_does_not_pick_the_candidate(reply: str) -> None:
+    python = Mention("skill", "python")
+
+    assert choose_candidate(python, {"K1": "Python Programming"}, reply, None) is None
+
+
+def test_yes_picks_nothing_when_several_candidates_are_offered() -> None:
+    assert choose_candidate(DATA_ANALYST, CANDIDATES, "yes", None) is None
+
+
+@pytest.mark.parametrize("reply", ["no", "No!", "nope, neither"])
+def test_plain_no_rejects_the_candidates(reply: str) -> None:
+    assert is_rejection(reply)
+
+
+@pytest.mark.parametrize(
+    "reply", ["the second one", "not sure", "no, the second one", "not that one", ""]
+)
+def test_reply_with_other_words_rejects_nothing(reply: str) -> None:
+    assert not is_rejection(reply)
 
 
 def test_reply_that_names_a_candidate_to_reject_it_does_not_pick_it() -> None:

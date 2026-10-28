@@ -47,6 +47,7 @@ _REFUSALS = {
         f"courses, and skills that transfer between the {', '.join(_ECONOMIES)} economies."
     ),
     "not_understood": "Sorry, I could not understand the question. Please ask it again.",
+    "not_found": "Sorry, the skill graph has no role or skill by that name. Ask about another one.",
 }
 
 

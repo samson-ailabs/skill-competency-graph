@@ -25,8 +25,8 @@ CHAT_MODEL = "anthropic:claude-haiku-5-5"
 # Larger than the chat model, so that the judge is less likely to share its errors.
 JUDGE_MODEL = "anthropic:claude-sonnet-5-5"
 
-# After this many clarifications for one question, the system stops asking (ADR-0011).
-MAX_CLARIFICATIONS = 2
+# After this many replies that settle nothing, the system stops asking (ADR-0011).
+MAX_UNSETTLED_REPLIES = 2
 
 # A clarification offers at most this many candidates; with more, it asks for a fuller name.
 MAX_OFFERED_CANDIDATES = 3

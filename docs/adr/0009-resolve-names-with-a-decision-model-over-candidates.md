@@ -31,14 +31,14 @@ Chosen option: "An exact match first, then a decision model that chooses among g
 * **Choice.** The decision model chooses among the candidates and one more option for "no listed entity, or several equally". All names of one question go in one request.
 * **Decision in code.** A choice is a match only when its probability reaches a threshold. The probabilities sum to one, so a threshold above one half also leaves a clear margin to the second candidate. Otherwise, the clarification offers the candidates that are probable enough to be worth a question. The threshold is a named setting, tuned on the dev questions only.
 * **Model.** The decision model is TypeSafe's Jev, pinned to one version. A new version needs the threshold tuned again.
-* **Without the model.** When no key is set, or the model gives no valid answer, the names that the titles alone cannot settle lead to a clarification. The answers stay correct; the system only asks more often.
+* **Without the model.** When no key is set, or the model gives no valid answer, the titles alone give the candidates. A name inside exactly one title gets that title as a candidate, which the learner confirms, because the name can still mean another entity. The answers stay correct; the system only asks more often.
 
 ### Consequences
 
 * Good, because the system cannot name an entity that is not in the graph. Grounding holds by the form of the output, not by a check after it.
 * Good, because the code still owns the decision, and the threshold is one named number.
 * Good, because no table of aliases needs upkeep. A new version of the framework only needs new vectors.
-* Bad, because Jev is in early access from a new company, with a separate API key. The fallback keeps the system usable without it.
+* Bad, because Jev is in early access from a new company, with a separate API key. The fallback keeps the system usable without Jev, but the fallback cannot offer a title for a name that no title contains, such as "k8s".
 * Bad, because the probabilities change a little between calls. The threshold keeps a safety margin above the values where the model was wrong on the dev questions.
 * Bad, because a name that the graph does not have can still look close to one entity. The clarification then offers that entity instead of saying that the name is unknown, for example "Excel" and Data Analytics.
 * Bad, because short names in a large catalogue are often ambiguous, such as "GenAI" in the full framework. The system then asks the learner often. A product should let learners pick their skills and target role in a typeahead field, which suggests catalogue entries while they type. Free-text resolution then stays for questions only.

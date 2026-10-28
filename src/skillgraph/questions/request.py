@@ -98,7 +98,7 @@ class Clarification(_Outcome):
 class Refusal(_Outcome):
     """A question that the system does not answer."""
 
-    reason: Literal["out_of_scope", "not_understood"]
+    reason: Literal["out_of_scope", "not_understood", "not_found"]
 
 
 Outcome = Request | Clarification | Refusal

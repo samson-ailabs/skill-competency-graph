@@ -6,6 +6,7 @@
 - `transfer` takes two of `Digital`, `Care` and `Green`, as written here.
 - `ask` takes a question in plain English and runs the natural-language layer. It needs `ANTHROPIC_API_KEY`, and its answers differ in wording between runs.
 - Every command except `serve` prints JSON instead of text with `--json`.
+- `--verbose` before the command shows warnings, such as a failed call to the decision model.
 - A usage error exits with code 2. A missing service or key, or a busy port, exits with code 1.
 
 The outputs below come from the provided dataset.
