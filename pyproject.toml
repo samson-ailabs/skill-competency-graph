@@ -10,7 +10,6 @@ dependencies = [
     "httpx>=0.28.1",
     "langchain>=1.4",
     "langchain-anthropic>=1.7",
-    "langchain-openai>=1.7",
     "langgraph>=1.2.17",
     "neo4j>=6.4",
     "numpy>=2.5",
@@ -26,6 +25,7 @@ skillgraph = "skillgraph.cli:app"
 
 [dependency-groups]
 dev = [
+    "langchain-openai>=1.7",
     "mypy>=2.4",
     "pre-commit>=4.7",
     "pytest>=9.1",

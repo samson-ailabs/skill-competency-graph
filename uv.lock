@@ -1360,7 +1360,6 @@ dependencies = [
     { name = "httpx" },
     { name = "langchain" },
     { name = "langchain-anthropic" },
-    { name = "langchain-openai" },
     { name = "langgraph" },
     { name = "neo4j" },
     { name = "numpy" },
@@ -1373,6 +1372,7 @@ dependencies = [
 
 [package.dev-dependencies]
 dev = [
+    { name = "langchain-openai" },
     { name = "mypy" },
     { name = "pre-commit" },
     { name = "pytest" },
@@ -1389,7 +1389,6 @@ requires-dist = [
     { name = "httpx", specifier = ">=0.28.1" },
     { name = "langchain", specifier = ">=1.4" },
     { name = "langchain-anthropic", specifier = ">=1.7" },
-    { name = "langchain-openai", specifier = ">=1.7" },
     { name = "langgraph", specifier = ">=1.2.17" },
     { name = "neo4j", specifier = ">=6.4" },
     { name = "numpy", specifier = ">=2.5" },
@@ -1402,6 +1401,7 @@ requires-dist = [
 
 [package.metadata.requires-dev]
 dev = [
+    { name = "langchain-openai", specifier = ">=1.7" },
     { name = "mypy", specifier = ">=2.4" },
     { name = "pre-commit", specifier = ">=4.7" },
     { name = "pytest", specifier = ">=9.1" },
