@@ -114,10 +114,10 @@ def test_path_lists_the_course_plan_and_the_skills_without_a_course() -> None:
     assert "No course teaches [[K1]]." in facts
 
 
-def test_path_counts_the_skills_of_the_learner() -> None:
+def test_path_lists_the_skills_of_the_learner() -> None:
     facts = build_facts([path_report()])
 
-    assert facts[0] == "The learner has these skills, which the analysis already counts: [[K9]]"
+    assert facts[0] == "The learner already has these skills: [[K9]]"
 
 
 def test_empty_path_says_that_the_learner_has_every_skill() -> None:

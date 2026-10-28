@@ -329,7 +329,7 @@ def _build_learner_facts(learner_skill_ids: Sequence[str]) -> list[str]:
         return ["The learner named no skills of their own."]
 
     skills = _format_marks(learner_skill_ids[:MAX_LISTED_ITEMS])
-    facts = [f"The learner has these skills, which the analysis already counts: {skills}"]
+    facts = [f"The learner already has these skills: {skills}"]
     return facts + _build_more_facts(len(learner_skill_ids))
 
 

@@ -69,7 +69,7 @@ A learning path lists the skills to learn, in an order that respects the prerequ
 
 ```console
 $ uv run skillgraph path --profile LP-01
-The learner has these skills, which the analysis already counts: Data Analytics, Agile Project Management, Data Visualisation
+The learner already has these skills: Data Analytics, Agile Project Management, Data Visualisation
 
 Learning path to Data Scientist, in order:
 1. Python Programming: Data Scientist requires it; it is a hard prerequisite of Machine Learning
@@ -90,7 +90,7 @@ A gap analysis ranks the missing skills by priority and suggests courses for eac
 
 ```console
 $ uv run skillgraph gaps --role "Sustainability Consultant" --current-role "Health Data Analyst"
-The learner has these skills, which the analysis already counts: Data Analytics, SQL & Database Management, Health Informatics, Patient Data Analytics
+The learner already has these skills: Data Analytics, SQL & Database Management, Health Informatics, Patient Data Analytics
 
 Skill gaps for Sustainability Consultant, the most important first:
 1. Sustainability Management: other gaps need it first; few other roles need it
