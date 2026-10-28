@@ -57,7 +57,7 @@ The Neo4j browser is at http://localhost:7474 (user `neo4j`, password from `.env
 | `uv run skillgraph path --profile LP-01` | the learning path to a role, with a course plan |
 | `uv run skillgraph gaps --role "Sustainability Consultant" --current-role "Health Data Analyst"` | the ranked skill gaps, with courses |
 | `uv run skillgraph transfer Digital Care` | the skills that transfer between two economies, with evidence |
-| `uv run skillgraph ask "What skills does a Data Scientist need?"` | an answer to a question in plain English |
+| `uv run skillgraph ask "What skills do I need to become a Data Scientist?"` | an answer to a question in plain English |
 | `uv run skillgraph explore` | the path of the web page that it writes and opens |
 | `uv run skillgraph serve` | the address where it serves the web page, with a chat |
 
@@ -110,23 +110,24 @@ Skill gaps for Sustainability Consultant, the most important first:
 `ask` answers the three question templates of the brief. When a detail is missing or unclear, it asks back and waits for the reply.
 
 ```console
-$ uv run skillgraph ask "What skills does a Data Scientist need?"
-A Data Scientist role requires these six skills:
+$ uv run skillgraph ask "What skills do I need to become a Data Scientist?"
+To become a Data Scientist, you need these six skills:
 
-1. SQL & Database Management
-2. Machine Learning
+- Data Analytics
+- Data Visualisation
 ...
 
 $ uv run skillgraph ask "I know Python and SQL. What's the fastest path to becoming an AI Engineer?"
-You already have Python Programming and SQL & Database Management, so those are not in the path. Under this plan, the fastest route to AI / Machine Learning Engineer is the one with the fewest course hours, 188 in total.
+You already have Python Programming and SQL & Database Management, and neither appears on this path. The route to AI / Machine Learning Engineer has seven skills, in this order:
 
-1. Statistical Analysis, through Machine Learning Fundamentals (60 hours). It is a hard prerequisite of Machine Learning, so it must come first.
+1. Statistical Analysis, through Machine Learning Fundamentals (60 hours)
+2. AI Ethics & Governance, through Responsible AI & Governance (24 hours)
 ...
 
-$ uv run skillgraph ask "Which Digital skills transfer best to the Care economy?"
-Here is how the Care-related digital skills rank, starting with the strongest transfer.
+$ uv run skillgraph ask "Which Digital skills are most transferable to Care?"
+Here are the Digital skills that transfer to Care, ranked best first:
 
-1. Generative AI comes first. It is required for EdTech Product Developer, one of the four Care roles, and it belongs to the Care track Learning Design & Technology.
+1. Generative AI: It is required by EdTech Product Developer, one of the four Care roles, and it appears in the Care track Learning Design & Technology.
 ...
 ```
 
@@ -204,7 +205,7 @@ The [design document](docs/design.md#assumptions-and-limitations) gives the limi
 
 ## Evaluation and scale
 
-Labelled questions measure the natural-language layer: `dev` for prompt work, and `test`, which a separate AI agent wrote without seeing any prompt. A question is correct when the system gives the expected outcome.
+Labelled questions measure the natural-language layer: `dev` for prompt work, and `test`, which a separate AI agent wrote without seeing any prompt. A question is correct when the system gives the expected outcome. The scores assume `TYPESAFE_API_KEY`; without it, more names lead to a clarification.
 
 | Split | Questions | Correct |
 |---|---|---|

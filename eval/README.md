@@ -46,7 +46,7 @@ Each kind that queries the graph has questions with plain, alias and typo wordin
 
 ## Results
 
-`make eval` prints a report and writes each question's result to `results/`. A larger judge model checks each answer that the LLM phrased for names that the facts do not hold. The scores assume `TYPESAFE_API_KEY`; without it, more names lead to a clarification. The `test` split ran twice: once for the first score, and once after a bug fix in the path facts. No prompt changed between the two runs. The [README](../README.md#evaluation-and-scale) gives the scores.
+`make eval` prints a report and writes each question's result to `results/`. A larger judge model checks each answer that the LLM phrased for names that the facts do not hold. The `test` split ran twice: once for the first score, and once after a bug fix in the path facts. No prompt changed between the two runs. The [README](../README.md#evaluation-and-scale) gives the scores.
 
 - **The splits are small.** One question moves the `test` score by about 3 points, so the score shows the level, not a fine difference.
 - **The wrong outcomes come from name resolution, not from parsing.** In each one, the system asks the learner instead of giving a wrong answer.

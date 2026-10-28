@@ -132,46 +132,46 @@ Answers a question in plain English, of one of the three kinds below. When a det
 The skills that a role needs:
 
 ```console
-$ uv run skillgraph ask "What skills does a Data Scientist need?"
-A Data Scientist role requires these six skills:
+$ uv run skillgraph ask "What skills do I need to become a Data Scientist?"
+To become a Data Scientist, you need these six skills:
 
-1. SQL & Database Management
-2. Machine Learning
-3. Data Analytics
-4. Data Visualisation
-5. Python Programming
-6. Statistical Analysis
-
-The graph links these skills to the role as requirements. It doesn't rank them or say which to learn first, and it doesn't describe what each skill involves.
+- Data Analytics
+- Data Visualisation
+- Machine Learning
+- Python Programming
+- SQL & Database Management
+- Statistical Analysis
 ```
 
 The fastest path to a role:
 
 ```console
 $ uv run skillgraph ask "I know Python and SQL. What's the fastest path to becoming an AI Engineer?"
-You already have Python Programming and SQL & Database Management, so those are not in the path. Under this plan, the fastest route to AI / Machine Learning Engineer is the one with the fewest course hours, 188 in total.
+You already have Python Programming and SQL & Database Management, and neither appears on this path. The route to AI / Machine Learning Engineer has seven skills, in this order:
 
-1. Statistical Analysis, through Machine Learning Fundamentals (60 hours). It is a hard prerequisite of Machine Learning, so it must come first.
-2. AI Ethics & Governance, through Responsible AI & Governance (24 hours). AI / Machine Learning Engineer requires it. No prerequisite fixes its place, so its position follows difficulty and required level.
-3. DevOps & CI/CD, through MLOps & Model Deployment (32 hours). It is a hard prerequisite of MLOps.
-4. Machine Learning, also covered by Machine Learning Fundamentals. AI / Machine Learning Engineer requires it, and it is a hard prerequisite of Deep Learning and MLOps.
-5. Generative AI, through AI in Education & Adaptive Learning (32 hours). AI / Machine Learning Engineer requires it. Machine Learning is only a soft prerequisite here, so taking it first is a suggestion.
-6. Deep Learning, through Deep Learning & Neural Networks (40 hours). AI / Machine Learning Engineer requires it.
-7. MLOps, also covered by MLOps & Model Deployment. AI / Machine Learning Engineer requires it.
+1. Statistical Analysis, through Machine Learning Fundamentals (60 hours)
+2. AI Ethics & Governance, through Responsible AI & Governance (24 hours)
+3. DevOps & CI/CD, through MLOps & Model Deployment (32 hours)
+4. Machine Learning, also through Machine Learning Fundamentals, so no extra hours
+5. Generative AI, through AI in Education & Adaptive Learning (32 hours)
+6. Deep Learning, through Deep Learning & Neural Networks (40 hours)
+7. MLOps, also through MLOps & Model Deployment, so no extra hours
+
+Statistical Analysis must come before Machine Learning, DevOps & CI/CD before MLOps, and Machine Learning before both Deep Learning and MLOps. Putting Machine Learning before Generative AI is only a suggestion. The facts don't require any other order for the remaining steps.
+
+The five courses total 188 hours, the fewest of any course plan the facts list. All five are SFC-funded.
 ```
 
 The skills that transfer between economies:
 
 ```console
-$ uv run skillgraph ask "Which Digital skills transfer best to the Care economy?"
-Here is how the Care-related digital skills rank, starting with the strongest transfer.
+$ uv run skillgraph ask "Which Digital skills are most transferable to Care?"
+Here are the Digital skills that transfer to Care, ranked best first:
 
-1. Generative AI comes first. It is required for EdTech Product Developer, one of the four Care roles, and it belongs to the Care track Learning Design & Technology.
-2. Prompt Engineering comes second. It is required for Learning Experience Designer, another of the four Care roles, and it also belongs to Learning Design & Technology.
-3. Data Analytics comes third. It is required for Health Data Analyst, and it is listed as a prerequisite for two Care skills, Patient Data Analytics and Learning Analytics.
-4. SQL & Database Management comes fourth. It is required for Health Data Analyst and has no other Care link in the available information.
-
-The ranking reflects how many Care roles and tracks each skill connects to, with the first two skills linked to a track as well as a role. The information does not show how much each skill matters within those roles, so the order reflects connections rather than depth of use.
+1. Generative AI: It is required by EdTech Product Developer, one of the four Care roles, and it appears in the Care track Learning Design & Technology.
+2. Prompt Engineering: It is required by Learning Experience Designer, another Care role, and it also appears in Learning Design & Technology.
+3. Data Analytics: It is required by Health Data Analyst, and it is a prerequisite for two Care skills, Patient Data Analytics and Learning Analytics.
+4. SQL & Database Management: It is required by Health Data Analyst, but it has no further Care links in this ranking.
 ```
 
 A question with an unclear name gets a follow-up question first. Here the learner replies "the healthcare one":
@@ -179,14 +179,12 @@ A question with an unclear name gets a follow-up question first. Here the learne
 ```console
 $ uv run skillgraph ask "What skills does a data analyst need?"
 Which role do you mean by "data analyst": FinTech Data Analyst or Health Data Analyst? the healthcare one
-The closest match in the skill graph is Health Data Analyst, which requires these skills:
+Got it. For the Health Data Analyst, these are the skills it requires:
 
-1. Health Informatics
-2. Patient Data Analytics
-3. SQL & Database Management
-4. Data Analytics
-
-The graph covers only this health-focused role, so I can't tell you what skills a general data analyst needs.
+1. Data Analytics
+2. Health Informatics
+3. Patient Data Analytics
+4. SQL & Database Management
 ```
 
 ## explore
