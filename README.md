@@ -16,7 +16,7 @@ A knowledge graph of sectors, tracks, roles, skills and courses from the SkillsF
 | Part D: visualisation (bonus) | [The explorer page](#explore-the-graph) |
 | Design document | [Schema, trade-offs and scale to the full framework](docs/design.md) |
 | Assumptions about the data and the requirements | [The main assumptions](#data-and-assumptions) |
-| Demo | [A four-minute walkthrough video](https://drive.google.com/file/d/1N96k-DlSVYTc1R4XQ_fuvALR7dzrm5Mg/view?usp=sharing) |
+| Demo | [A five-minute walkthrough video](https://drive.google.com/file/d/1ogmVM-Yc7eajCkAOmVxGfovHOnUlPuKa/view?usp=sharing) |
 
 ## Quickstart
 
