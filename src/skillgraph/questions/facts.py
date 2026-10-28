@@ -29,6 +29,9 @@ _FACTOR_REASONS: dict[GapFactor, str] = {
 
 
 MARKER = re.compile(r"\[\[([^\[\]]+)\]\]")
+# The rendered name brings its own format, so code removes any emphasis that the LLM puts
+# around a single marker.
+_EMPHASIS_MARKER = re.compile(rf"(\*\*|\*|__|_)({MARKER.pattern})\1")
 
 # A numbered step, a bullet, or an indented detail of the line above.
 _ITEM = re.compile(r"(\d+\. |- |   )")
@@ -52,8 +55,9 @@ def render_markdown_bold(name: str) -> str:
 
 
 def put_names(text: str, names: Mapping[str, str], render_name: Callable[[str], str]) -> str:
-    """Returns the text with each marker replaced by the entity's rendered name."""
-    return MARKER.sub(lambda marker: render_name(names[marker[1]]), text)
+    """Returns the text with each marker and its emphasis replaced by the rendered name."""
+    plain_text = _EMPHASIS_MARKER.sub(r"\2", text)
+    return MARKER.sub(lambda marker: render_name(names[marker[1]]), plain_text)
 
 
 def get_names(reports: Sequence[Report]) -> dict[str, str]:

@@ -44,6 +44,16 @@ def test_grounded_reply_gets_the_graph_names() -> None:
     assert not answer.is_fallback
 
 
+def test_name_that_the_llm_formatted_is_bold_once() -> None:
+    model = model_writing("**[[R1]]** needs __[[K1]]__ and _[[K2]]_.")
+
+    answer = phrase_answer(model, "What does a data scientist need?", [REPORT], CATALOGUE_NAMES)
+
+    assert (
+        answer.text == "**Data Scientist** needs **Python Programming** and **Machine Learning**."
+    )
+
+
 def test_answer_names_the_ids_of_its_facts_in_the_order_of_first_mention() -> None:
     model = model_writing("[[R1]] needs two skills.")
 
