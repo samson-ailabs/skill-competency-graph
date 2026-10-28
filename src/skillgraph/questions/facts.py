@@ -23,7 +23,7 @@ from skillgraph.tuning import MAX_LISTED_ITEMS, GapFactor
 _FACTOR_REASONS: dict[GapFactor, str] = {
     "unlocked_gaps": "other gaps need it first",
     "role_specificity": "few other roles need it",
-    "skill_relatedness": "it belongs to the core of the role",
+    "skill_relatedness": "roles that need it also need this role's other skills",
     "sdfe_priority": "it is an SDFE priority skill",
 }
 _ORDER_FACTOR_WORDS: dict[OrderFactor, str] = {
