@@ -103,6 +103,7 @@ Skill gaps for Sustainability Consultant, the most important first:
    Courses: Sustainability Strategy for Leaders (SMU Academy, 16 hours, SFC-funded), Carbon Accounting & ESG Reporting (Singapore Green Building Council, 24 hours, SFC-funded)
 4. Sustainable Engineering: no factor sets it apart
    No course teaches it.
+Courses that are not easier than the skill come first, then SFC-funded courses, then the fewest hours.
 ```
 
 ### Questions in plain English

@@ -26,6 +26,11 @@ _FACTOR_REASONS: dict[GapFactor, str] = {
     "skill_relatedness": "roles that need it also need this role's other skills",
     "sdfe_priority": "it is an SDFE priority skill",
 }
+# Mirrors the sort key of rank_courses_for_skill; keep the two in sync.
+_COURSE_RANK_RULE = (
+    "Courses that are not easier than the skill come first, then SFC-funded courses, "
+    "then the fewest hours."
+)
 _ORDER_FACTOR_WORDS: dict[OrderFactor, str] = {
     "difficulty": "difficulty",
     "level": "the required level",
@@ -244,8 +249,9 @@ def _build_gap_facts(report: GapReport) -> list[str]:
     if not gaps:
         return [*facts, f"The learner has every skill that {role} requires."]
 
+    top_gaps = gaps[:MAX_LISTED_ITEMS]
     facts.append(f"Skill gaps for {role}, the most important first:")
-    for number, gap in enumerate(gaps[:MAX_LISTED_ITEMS], start=1):
+    for number, gap in enumerate(top_gaps, start=1):
         facts.append(f"{number}. {mark(gap.skill_id)}: {_format_gap_reasons(gap)}")
         if gap.missing_prerequisite_ids:
             missing = _format_marks(gap.missing_prerequisite_ids)
@@ -257,7 +263,11 @@ def _build_gap_facts(report: GapReport) -> list[str]:
         else:
             facts.append("   No course teaches it.")
 
-    return facts + _build_more_facts(len(gaps))
+    facts += _build_more_facts(len(gaps))
+    if any(report.courses_by_gap[gap.skill_id] for gap in top_gaps):
+        facts.append(_COURSE_RANK_RULE)
+
+    return facts
 
 
 def _format_gap_reasons(gap: Gap) -> str:
@@ -278,7 +288,10 @@ def _build_course_facts(report: CourseReport) -> list[str]:
     for number, course in enumerate(report.courses[:MAX_LISTED_ITEMS], start=1):
         facts.append(f"{number}. {_format_course(course)}")
 
-    return facts + _build_more_facts(len(report.courses))
+    facts += _build_more_facts(len(report.courses))
+    facts.append(_COURSE_RANK_RULE)
+
+    return facts
 
 
 def _build_transfer_facts(report: TransferReport) -> list[str]:

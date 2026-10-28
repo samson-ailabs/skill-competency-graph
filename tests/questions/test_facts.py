@@ -8,6 +8,7 @@ from skillgraph.queries.paths import LearningPath, OrderFactor, PathStep
 from skillgraph.queries.reports import CourseReport, GapReport, PathReport, TransferReport
 from skillgraph.queries.transfer import TransferAnalysis
 from skillgraph.questions.facts import build_facts, build_terminal_markup
+from skillgraph.tuning import MAX_LISTED_ITEMS
 
 COURSE = Course(id="C1", name="ML Basics", provider="NUS", duration_hours=40, is_sfc_funded=True)
 PATH = LearningPath(
@@ -17,6 +18,16 @@ PATH = LearningPath(
     ],
     recommendations=[Prerequisite(prerequisite_id="K0", skill_id="K2", strength="soft")],
     order_factors=("level", "name"),
+)
+GAP = Gap(
+    "K2",
+    score=0.8,
+    factors=(
+        FactorScore("role_specificity", value=0.2, contribution=0.2),
+        FactorScore("unlocked_gaps", value=1.0, contribution=0.6),
+        FactorScore("sdfe_priority", value=0.0, contribution=0.0),
+    ),
+    missing_prerequisite_ids=("K1",),
 )
 PLAN = CoursePlan(
     courses=[PlanCourse(COURSE, ("K2",))],
@@ -129,17 +140,7 @@ def test_empty_path_says_that_the_learner_has_every_skill() -> None:
 
 
 def test_gap_gives_its_reasons_and_its_missing_prerequisites() -> None:
-    gap = Gap(
-        "K2",
-        score=0.8,
-        factors=(
-            FactorScore("role_specificity", value=0.2, contribution=0.2),
-            FactorScore("unlocked_gaps", value=1.0, contribution=0.6),
-            FactorScore("sdfe_priority", value=0.0, contribution=0.0),
-        ),
-        missing_prerequisite_ids=("K1",),
-    )
-    report = GapReport("R1", (), GapAnalysis([gap], []), {"K2": []}, {})
+    report = GapReport("R1", (), GapAnalysis([GAP], []), {"K2": []}, {})
 
     facts = build_facts([report])
 
@@ -154,7 +155,30 @@ def test_long_course_list_says_how_many_it_leaves_out() -> None:
     facts = build_facts([CourseReport("K2", courses, {})])
 
     assert len([fact for fact in facts if fact[0].isdigit()]) == 5
-    assert facts[-1] == "The list above leaves out 2 more."
+    assert "The list above leaves out 2 more." in facts
+
+
+@pytest.mark.parametrize(
+    "report",
+    [
+        CourseReport("K2", [COURSE], {}),
+        GapReport("R1", (), GapAnalysis([GAP], []), {"K2": [COURSE]}, {}),
+    ],
+)
+def test_course_list_says_how_its_courses_are_ranked(report: CourseReport | GapReport) -> None:
+    facts = build_facts([report])
+
+    assert facts[-1].startswith("Courses that are not easier than the skill come first")
+
+
+def test_gap_list_states_no_course_rank_when_no_listed_gap_has_a_course() -> None:
+    gaps = [GAP._replace(skill_id=f"K{number}") for number in range(MAX_LISTED_ITEMS + 1)]
+    courses_by_gap: dict[str, list[Course]] = {gap.skill_id: [] for gap in gaps}
+    courses_by_gap[gaps[-1].skill_id] = [COURSE]
+
+    facts = build_facts([GapReport("R1", (), GapAnalysis(gaps, []), courses_by_gap, {})])
+
+    assert not any(fact.startswith("Courses that are not easier") for fact in facts)
 
 
 def test_transfer_without_evidence_marks_the_labels_as_not_specific() -> None:
