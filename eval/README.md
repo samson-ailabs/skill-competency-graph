@@ -46,11 +46,11 @@ Each kind that queries the graph has questions with plain, alias and typo wordin
 
 ## Results
 
-`make eval` prints a report and writes each question's result to `results/`. A larger judge model checks each answer that the LLM phrased for names that the facts do not hold. The `test` split ran twice: once for the first score, and once after a bug fix in the path facts. No prompt changed between the two runs. The [README](../README.md#evaluation-and-scale) gives the scores.
+`make eval` prints a report and writes each question's result to `results/`. A larger judge model checks each answer that the LLM phrased for names that the facts do not hold. The `test` split ran three times: for the first score, after a bug fix in the path facts, and after fixes to name matching and answer phrasing. The parse prompt did not change between the runs. The [README](../README.md#evaluation-and-scale) gives the scores.
 
 - **The splits are small.** One question moves the `test` score by about 3 points, so the score shows the level, not a fine difference.
 - **The wrong outcomes come from name resolution, not from parsing.** In each one, the system asks the learner instead of giving a wrong answer.
 - **No answer fell back to the facts.** In each split, the judge flagged one name outside the facts, a name of the SkillsFuture programme that is not a graph entity.
-- **The decision model does not always give the same verdict.** In the first `test` run, t06 asked back and t15 passed. In the second run, t06 passed and t15 asked back.
+- **The decision model does not always give the same verdict.** t06 asked back in the first and third `test` runs and passed in the second; t15 did the reverse.
 - **Each question costs about $0.0005** in model calls, without the decision model and the judge. The median time to an outcome is under 2 seconds.
 - **The score covers the first turn only.** It does not score a reply to a clarification, or an answer that leaves out a fact.
