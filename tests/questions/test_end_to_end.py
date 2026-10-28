@@ -97,3 +97,22 @@ def test_answer_to_a_template_question_passes_the_grounding_check(
     )
 
     assert not answer.is_fallback
+
+
+# Role facts hold no prerequisites, so the answer has no ground to name one or an order.
+def test_answer_draws_no_conclusion_from_what_the_facts_leave_out(
+    run_question: Callable[[str], list[Report]],
+    sample_database: Driver,
+    settings: Settings,
+) -> None:
+    question = "What skills do I need to become a Data Scientist?"
+
+    answer = phrase_answer(
+        build_chat_model(settings, CHAT_MODEL),
+        question,
+        run_question(question),
+        fetch_catalogue_names(sample_database),
+    )
+
+    assert "any order" not in answer.text.lower()
+    assert "prerequisite" not in answer.text.lower()
