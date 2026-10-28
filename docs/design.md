@@ -1,5 +1,31 @@
 # Design
 
+## Summary
+
+The system loads a sample of Singapore's SkillsFuture Skills Framework into a Neo4j graph. It plans learning paths, ranks skill gaps and finds the skills that transfer between the Digital, Care and Green economies. It also answers these questions in plain English. This page sums up the schema, the main trade-offs and how the system scales to the full framework. The sections after it give the detail and the reasons.
+
+**Schema** ([detail](#schema-design))
+
+- Every source passes through one domain model that follows the Skills Framework. A new source needs a new reader, not a new schema.
+- Neo4j holds one node per sector, track, skill, role and course. Each link is a relationship: `HAS`, `CONTAINS`, `REQUIRED_BY`, `PREREQUISITE_OF`, `TEACHES`, `IN_SECTOR` and `IN_TRACK`.
+- The proficiency level sits on `REQUIRED_BY`, because it belongs to the role and the skill together.
+
+**Main trade-offs** ([detail](#trade-offs))
+
+- Cypher fetches what a query needs, and Python computes on it. Unit tests cover the algorithms without a database.
+- A learning path must follow hard prerequisites. Soft prerequisites change the order but add no step.
+- The course plan has the fewest total hours. An integer-programming solver finds the best plan, where a greedy choice can miss it.
+- Gaps rank by four factors with equal weight, because no data exists to tune weights. Each factor's share of the score explains the rank.
+- Transferability ranks a skill by the share of the other economy's roles that require it.
+- The LLM only turns a question into a typed request (an intent) and phrases the query facts. Code matches the names, runs a fixed query and checks every name in the answer.
+
+**Scale to the full framework** ([detail](#scaling-to-the-full-framework))
+
+- The scale tests ran the system's code on the public Skills Framework, with 39 sectors and 2,030 roles.
+- The schema held, and the learning path, the course plan and the gap ranking each took under a second.
+- The main work is in the data. The framework files need their own source model, and the other sources, such as the course directory, share no IDs with them.
+- The language layer needs a search by meaning before it can match names among thousands of skills.
+
 ## Context and goals
 
 SkillsFuture is Singapore's national skills programme. Its Skills Framework lists industry sectors, the tracks (career areas) in each sector, the roles in each track, and the skills that each role requires. The SDFE report (Skills Demand for the Future Economy) groups skills into three growth economies, Digital, Care and Green. It also marks some skills as priority skills.
@@ -87,11 +113,7 @@ Labelled questions measure the language layer: 66 `dev` questions for prompt wor
 
 ## Scaling to the full framework
 
-The brief asks about 38 sectors, 119+ roles and 80+ skills. The public Skills Framework (July 2026) is larger, so the scale tests ran on it directly. It has 39 sectors, 2,030 roles, 44,535 rows that link a role to a skill at a level, and 2,388 unique skills. The [scale scripts](../scale/README.md) run the system's code on the framework and reproduce most numbers below. Counts and shares come out the same on any machine; times are from a laptop and vary with the machine. In short:
-
-- **The schema holds**, and the learning path, the course plan and the gap ranking each take under a second.
-- **The main work is in the data.** The framework files need their own source model, and the other sources share no IDs with them.
-- **The language layer needs a search by meaning** before it can work among thousands of names.
+The brief asks about 38 sectors, 119+ roles and 80+ skills. The public Skills Framework (July 2026) is larger, so the scale tests ran on it directly. It has 39 sectors, 2,030 roles, 44,535 rows that link a role to a skill at a level, and 2,388 unique skills. The [scale scripts](../scale/README.md) run the system's code on the framework and reproduce most numbers below. Counts and shares come out the same on any machine; times are from a laptop and vary with the machine.
 
 ### Data
 
