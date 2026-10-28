@@ -44,6 +44,16 @@ def test_grounded_reply_gets_the_graph_names() -> None:
     assert not answer.is_fallback
 
 
+@pytest.mark.parametrize(
+    "reply", ["You mean the Data Scientist role, [[R1]].", "You mean the Data Scientist [[R1]]."]
+)
+def test_name_written_before_its_own_marker_shows_once(reply: str) -> None:
+    answer = phrase_answer(model_writing(reply), "any question", [REPORT], CATALOGUE_NAMES)
+
+    assert not answer.is_fallback
+    assert answer.text == "You mean the **Data Scientist**."
+
+
 def test_name_that_the_llm_formatted_is_bold_once() -> None:
     model = model_writing("**[[R1]]** needs __[[K1]]__ and _[[K2]]_.")
 

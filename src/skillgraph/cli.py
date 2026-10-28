@@ -49,7 +49,7 @@ from skillgraph.questions.facts import (
     get_names,
     render_markdown_bold,
 )
-from skillgraph.questions.flow import ask_question, build_flow
+from skillgraph.questions.flow import ask_question, build_flow, get_question_with_replies
 from skillgraph.questions.request import (
     Clarification,
     GapAnalysisRequest,
@@ -289,7 +289,7 @@ def ask(question: str, *, as_json: _JsonOption = False) -> None:
     with _open_database(settings) as driver:
         names_by_kind = fetch_entity_names(driver)
         flow = build_flow(chat_model, build_decision_client(settings), names_by_kind)
-        outcome = _converse(flow, question, names_by_kind)
+        outcome, question_with_replies = _converse(flow, question, names_by_kind)
 
         if isinstance(outcome, Refusal):
             _print_refusal(outcome, as_json=as_json)
@@ -299,7 +299,9 @@ def ask(question: str, *, as_json: _JsonOption = False) -> None:
         with _STDERR_CONSOLE.status("Finding the answer…"):
             reports = run_request(driver, outcome)
             catalogue_names = fetch_catalogue_names(driver)
-            answer = phrase_answer(chat_model, question, reports, catalogue_names, render_name)
+            answer = phrase_answer(
+                chat_model, question_with_replies, reports, catalogue_names, render_name
+            )
 
     if as_json:
         _print_json(
@@ -326,7 +328,7 @@ def _converse(
     flow: CompiledStateGraph[Any, Any, Any, Any],
     question: str,
     names_by_kind: Mapping[EntityKind, Mapping[str, str]],
-) -> Request | Refusal:
+) -> tuple[Request | Refusal, str]:
     conversation_id = str(uuid4())
     with _STDERR_CONSOLE.status("Reading the question…"):
         outcome = ask_question(flow, conversation_id, question)
@@ -338,7 +340,7 @@ def _converse(
         with _STDERR_CONSOLE.status("Reading the reply…"):
             outcome = ask_question(flow, conversation_id, reply)
 
-    return outcome
+    return outcome, get_question_with_replies(flow, conversation_id)
 
 
 def _run_learner_query(

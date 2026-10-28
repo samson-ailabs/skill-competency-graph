@@ -81,7 +81,8 @@ def phrase_answer(
     facts_with_names = put_names(facts, names, render_name)
     entity_ids = tuple(names)
     if is_grounded(reply.text, names, catalogue_names):
-        reply_with_names = put_names(reply.text, names, render_name)
+        reply_text = _drop_names_before_their_markers(reply.text, names)
+        reply_with_names = put_names(reply_text, names, render_name)
         return Answer(reply_with_names, facts_with_names, is_fallback=False, entity_ids=entity_ids)
 
     return Answer(facts_with_names, facts_with_names, is_fallback=True, entity_ids=entity_ids)
@@ -104,6 +105,17 @@ def is_grounded(text: str, names: Mapping[str, str], catalogue_names: frozenset[
             return False
 
     return True
+
+
+# The LLM can copy a name from the question and then write its marker too.
+def _drop_names_before_their_markers(text: str, names: Mapping[str, str]) -> str:
+    for entity_id, name in names.items():
+        name_pattern = rf"(?<!\w){re.escape(name)}(?:\s+(?:role|skill|course|track))?,?\s+"
+        text = re.sub(
+            rf"{name_pattern}(?={re.escape(mark(entity_id))})", "", text, flags=re.IGNORECASE
+        )
+
+    return text
 
 
 def phrase_clarification(

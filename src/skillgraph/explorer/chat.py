@@ -1,7 +1,7 @@
 """Answers the messages of the explorer page through the natural-language layer, as `ask` does."""
 
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from typing import Any, Literal
 from uuid import UUID
 
@@ -12,7 +12,7 @@ from skillgraph.domain import EntityKind
 from skillgraph.explorer.path import PathView, build_path_view
 from skillgraph.queries.reports import PathReport
 from skillgraph.questions.answer import Answer, phrase_clarification, phrase_refusal
-from skillgraph.questions.flow import ask_question
+from skillgraph.questions.flow import ask_question, get_question_with_replies
 from skillgraph.questions.request import Clarification, Refusal, Report, Request
 from skillgraph.tuning import MAX_QUESTION_LENGTH
 
@@ -36,7 +36,7 @@ class Reply:
     path: PathView | None
 
 
-@dataclass
+@dataclass(frozen=True)
 class Chat:
     """The conversations of the page, with the services that answer their questions."""
 
@@ -44,18 +44,13 @@ class Chat:
     names_by_kind: Mapping[EntityKind, Mapping[str, str]]
     run_request: Callable[[Request], Sequence[Report]]
     phrase_answer: Callable[[str, Sequence[Report]], Answer]
-    # The answer phrases the question as the learner first asked it, not a later reply.
-    _questions: dict[str, str] = field(default_factory=dict, init=False)
 
     def answer(self, message: Message) -> Reply:
         """Returns the answer to the message, or the follow-up question that it needs."""
         conversation_id = str(message.conversation_id)
         outcome = ask_question(self.flow, conversation_id, message.text)
 
-        # A failed question leaves nothing behind, so the next one is never phrased as it.
-        question = self._questions.pop(conversation_id, message.text)
         if isinstance(outcome, Clarification):
-            self._questions[conversation_id] = question
             text = phrase_clarification(outcome, self.names_by_kind)
             return Reply("follow_up", text, outcome.candidate_ids, path=None)
 
@@ -63,6 +58,7 @@ class Chat:
             return Reply("refusal", phrase_refusal(outcome), (), path=None)
 
         reports = self.run_request(outcome)
+        question = get_question_with_replies(self.flow, conversation_id)
         answer = self.phrase_answer(question, reports)
         return Reply("answer", answer.text, answer.entity_ids, _find_path(reports))
 

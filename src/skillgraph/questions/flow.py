@@ -61,6 +61,8 @@ class _MentionEntity(BaseModel):
 
 class _State(TypedDict, total=False):
     question: str
+    # Unlike `question`, it gains every reply, not only those that the LLM parses again.
+    question_with_replies: str
     intent: Intent
     mention_matches: list[_MentionEntity]
     # The candidates that the learner turned down; the system does not offer them again.
@@ -116,6 +118,8 @@ class _Steps:
 
         reply = str(interrupt(clarification))
         is_rejection_reply = is_rejection(reply)
+        follow_up = phrase_clarification(clarification, self.names_by_kind)
+        question_with_replies = _join_reply(state["question_with_replies"], follow_up, reply)
 
         # A plain "no" picks nothing, so the decision model need not read it.
         mention_match = None
@@ -126,14 +130,12 @@ class _Steps:
 
         if mention_match is not None:
             return Command(
-                update={"mention_matches": [*state["mention_matches"], mention_match]},
+                update={
+                    "mention_matches": [*state["mention_matches"], mention_match],
+                    "question_with_replies": question_with_replies,
+                },
                 goto="resolve",
             )
-
-        follow_up = phrase_clarification(clarification, self.names_by_kind)
-        question = render_prompt(
-            "follow_up", {"question": state["question"], "follow_up": follow_up, "reply": reply}
-        )
 
         settled_count = _count_settled(state["mention_matches"], state["rejections"])
         rejections = state["rejections"]
@@ -142,7 +144,8 @@ class _Steps:
 
         return Command(
             update={
-                "question": question,
+                "question": _join_reply(state["question"], follow_up, reply),
+                "question_with_replies": question_with_replies,
                 "rejections": rejections,
                 "settled_count_before_reply": settled_count,
             },
@@ -178,13 +181,14 @@ def ask_question(
     flow: CompiledStateGraph[Any, Any, Any, Any], conversation_id: str, text: str
 ) -> Outcome:
     """Returns the outcome of the learner's message, which can reply to a pending clarification."""
-    config: RunnableConfig = {"configurable": {"thread_id": conversation_id}}
+    config = _build_config(conversation_id)
     if flow.get_state(config).interrupts:
         state = flow.invoke(Command(resume=text), config)
     else:
         state = flow.invoke(
             {
                 "question": text,
+                "question_with_replies": text,
                 "mention_matches": [],
                 "rejections": [],
                 "unsettled_replies": 0,
@@ -200,6 +204,25 @@ def ask_question(
 
     outcome: Outcome = state["outcome"]
     return outcome
+
+
+def get_question_with_replies(
+    flow: CompiledStateGraph[Any, Any, Any, Any], conversation_id: str
+) -> str:
+    """Returns the conversation's question with every follow-up and reply, for the answer."""
+    state = flow.get_state(_build_config(conversation_id))
+    question_with_replies: str = state.values["question_with_replies"]
+    return question_with_replies
+
+
+def _build_config(conversation_id: str) -> RunnableConfig:
+    return {"configurable": {"thread_id": conversation_id}}
+
+
+def _join_reply(question: str, follow_up: str, reply: str) -> str:
+    return render_prompt(
+        "follow_up", {"question": question, "follow_up": follow_up, "reply": reply}
+    )
 
 
 def _next_step(state: _State) -> str:

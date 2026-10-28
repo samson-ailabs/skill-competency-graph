@@ -13,6 +13,7 @@ from skillgraph.queries.reports import PathReport
 from skillgraph.questions.answer import Answer
 from skillgraph.questions.flow import build_flow
 from skillgraph.questions.request import Report, Request
+from skillgraph.questions.templates import render_prompt
 
 NAMES: dict[EntityKind, dict[str, str]] = {
     "role": {"R1": "FinTech Data Analyst", "R2": "Health Data Analyst", "R3": "Data Scientist"},
@@ -83,7 +84,7 @@ def test_learning_path_answer_carries_the_path_to_draw() -> None:
     assert reply.path.title == "Learning path to Data Scientist"
 
 
-def test_follow_up_offers_the_candidates_and_the_reply_answers_the_first_question() -> None:
+def test_follow_up_offers_the_candidates_and_the_answer_reads_the_reply() -> None:
     services = Services([])
     chat = build_chat(services, {"kind": "role_skills", "role": "data analyst"})
     conversation_id = uuid4()
@@ -91,12 +92,21 @@ def test_follow_up_offers_the_candidates_and_the_reply_answers_the_first_questio
     follow_up = chat.answer(
         Message(conversation_id=conversation_id, text="What does an analyst need?")
     )
-    reply = chat.answer(Message(conversation_id=conversation_id, text="Health Data Analyst"))
+    reply = chat.answer(Message(conversation_id=conversation_id, text="health"))
 
     assert follow_up.kind == "follow_up"
     assert follow_up.entity_ids == ("R1", "R2")
     assert reply.kind == "answer"
-    assert services.questions == ["What does an analyst need?"]
+    assert services.questions == [
+        render_prompt(
+            "follow_up",
+            {
+                "question": "What does an analyst need?",
+                "follow_up": follow_up.text,
+                "reply": "health",
+            },
+        )
+    ]
 
 
 def test_question_out_of_scope_gets_a_refusal_and_runs_no_request() -> None:

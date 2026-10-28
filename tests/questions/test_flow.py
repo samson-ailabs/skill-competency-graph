@@ -9,7 +9,7 @@ from stubs import StubModel, build_sequence_client, build_stub_client, build_stu
 from skillgraph.config import Settings
 from skillgraph.domain import EntityKind
 from skillgraph.llm import build_chat_model
-from skillgraph.questions.flow import ask_question, build_flow
+from skillgraph.questions.flow import ask_question, build_flow, get_question_with_replies
 from skillgraph.questions.request import (
     Clarification,
     GapAnalysisRequest,
@@ -71,6 +71,43 @@ def test_reply_to_an_ambiguous_name_picks_a_candidate_without_parsing_again() ->
         RoleSkillsRequest(role_id="R3"),
     ]
     assert len(model.calls) == 1
+
+
+@pytest.mark.parametrize(
+    ("reply", "intents"),
+    [
+        ("health", [ROLE_SKILLS_OF_DATA_ANALYST]),
+        (
+            "neither, a data scientist",
+            [ROLE_SKILLS_OF_DATA_ANALYST, {"kind": "role_skills", "role": "Data Scientist"}],
+        ),
+    ],
+    ids=["reply picks a candidate", "reply is parsed again"],
+)
+def test_question_with_replies_ends_with_the_reply(
+    reply: str, intents: list[dict[str, Any]]
+) -> None:
+    flow = build_flow(build_stub_model(*intents), None, NAMES)
+
+    ask_question(flow, "one", "What does a data analyst need?")
+    ask_question(flow, "one", reply)
+
+    question_with_replies = get_question_with_replies(flow, "one")
+    assert question_with_replies.startswith("What does a data analyst need?")
+    assert question_with_replies.endswith(reply)
+
+
+def test_new_question_starts_question_with_replies_over() -> None:
+    model = build_stub_model(
+        ROLE_SKILLS_OF_DATA_ANALYST, {"kind": "role_skills", "role": "Data Scientist"}
+    )
+    flow = build_flow(model, None, NAMES)
+
+    ask_question(flow, "one", "What does a data analyst need?")
+    ask_question(flow, "one", "health")
+    ask_question(flow, "one", "What does a Data Scientist need?")
+
+    assert get_question_with_replies(flow, "one") == "What does a Data Scientist need?"
 
 
 def test_names_resolved_before_a_clarification_are_not_asked_about_again() -> None:
