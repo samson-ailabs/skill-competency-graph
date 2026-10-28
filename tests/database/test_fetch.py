@@ -93,6 +93,35 @@ def test_fetches_role_requirements_with_their_level(database: Driver) -> None:
     ]
 
 
+def test_role_requirements_come_in_skill_name_order(empty_database: Driver) -> None:
+    graph = SkillGraph.model_validate(
+        {
+            "sectors": [{"id": "S1", "name": "ICT"}],
+            "skills": [
+                {"id": "K1", "name": "Statistics"},
+                {"id": "K2", "name": "Python"},
+                {"id": "K3", "name": "Machine Learning"},
+            ],
+            "roles": [{"id": "R1", "name": "Data Scientist", "sector_id": "S1"}],
+            "role_requirements": [
+                {"role_id": "R1", "skill_id": "K1"},
+                {"role_id": "R1", "skill_id": "K2"},
+                {"role_id": "R1", "skill_id": "K3"},
+            ],
+            "tracks": [],
+            "courses": [],
+            "track_skills": [],
+            "prerequisites": [],
+            "course_skills": [],
+        }
+    )
+    write_graph(empty_database, graph)
+
+    requirements = fetch_role_requirements(empty_database, "R1")
+
+    assert [requirement.skill_id for requirement in requirements] == ["K3", "K2", "K1"]
+
+
 def test_role_without_requirements_has_none(database: Driver) -> None:
     assert fetch_role_requirements(database, "R3") == []
 

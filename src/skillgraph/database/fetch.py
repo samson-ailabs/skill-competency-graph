@@ -71,7 +71,7 @@ def fetch_graph_elements(
 
 
 def fetch_role_requirements(driver: Driver, role_id: str) -> list[RoleRequirement]:
-    """Returns the skills that the role requires.
+    """Returns the skills that the role requires, in the order of their names.
 
     Raises:
         LookupError: The graph has no role with this ID.
@@ -81,6 +81,7 @@ def fetch_role_requirements(driver: Driver, role_id: str) -> list[RoleRequiremen
         MATCH (role:Role {id: $role_id})
         OPTIONAL MATCH (skill:Skill)-[requirement:REQUIRED_BY]->(role)
         RETURN requirement {.*, role_id: role.id, skill_id: skill.id} AS requirement
+        ORDER BY skill.name, skill.id
         """,
         role_id=role_id,
     )
