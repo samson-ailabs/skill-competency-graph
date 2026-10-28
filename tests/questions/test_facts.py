@@ -1,9 +1,10 @@
+import pytest
 from rich.text import Text
 
 from skillgraph.domain import Course, Prerequisite, Skill
 from skillgraph.queries.courses import CoursePlan, PlanCourse
 from skillgraph.queries.gaps import FactorScore, Gap, GapAnalysis
-from skillgraph.queries.paths import LearningPath, PathStep
+from skillgraph.queries.paths import LearningPath, OrderFactor, PathStep
 from skillgraph.queries.reports import CourseReport, GapReport, PathReport, TransferReport
 from skillgraph.queries.transfer import TransferAnalysis
 from skillgraph.questions.facts import build_facts, build_terminal_markup
@@ -15,6 +16,7 @@ PATH = LearningPath(
         PathStep("K2", is_gap=True, proficiency_level=3, needed_for=(), helps_before=()),
     ],
     recommendations=[Prerequisite(prerequisite_id="K0", skill_id="K2", strength="soft")],
+    order_factors=("level", "name"),
 )
 PLAN = CoursePlan(
     courses=[PlanCourse(COURSE, ("K2",))],
@@ -45,11 +47,33 @@ def test_path_step_names_the_later_step_that_it_is_a_soft_prerequisite_of() -> N
             PathStep("K2", is_gap=True, proficiency_level=None, needed_for=(), helps_before=()),
         ],
         recommendations=[],
+        order_factors=("name",),
     )
 
     facts = build_facts([path_report(path)])
 
     assert "1. [[K1]]: [[R1]] requires it; it is a soft prerequisite of [[K2]]" in facts
+
+
+@pytest.mark.parametrize(
+    ("factors", "order_factor_text"),
+    [
+        (("name",), "the skill name"),
+        (("difficulty", "name"), "difficulty, then the skill name"),
+        (
+            ("difficulty", "level", "name"),
+            "difficulty, then the required level, then the skill name",
+        ),
+    ],
+)
+def test_order_rule_names_the_order_factors_of_the_path(
+    factors: tuple[OrderFactor, ...], order_factor_text: str
+) -> None:
+    path = PATH._replace(order_factors=factors)
+
+    facts = "\n".join(build_facts([path_report(path)]))
+
+    assert f"Any other order follows {order_factor_text}, not a prerequisite." in facts
 
 
 def test_path_names_the_steps_that_no_prerequisite_places() -> None:
@@ -63,13 +87,15 @@ def test_path_names_the_steps_that_no_prerequisite_places() -> None:
             PathStep("K4", is_gap=True, proficiency_level=None, needed_for=(), helps_before=()),
         ],
         recommendations=[],
+        order_factors=("difficulty", "name"),
     )
 
     facts = build_facts([path_report(path)])
 
     assert (
-        "No prerequisite on the path places these steps, only difficulty and the required "
-        "level: [[K1]], [[K3]]."
+        "No prerequisite on the path places these steps; their order follows difficulty, then "
+        "the skill name: "
+        "[[K1]], [[K3]]."
     ) in facts
 
 
@@ -95,7 +121,9 @@ def test_path_counts_the_skills_of_the_learner() -> None:
 
 
 def test_empty_path_says_that_the_learner_has_every_skill() -> None:
-    facts = build_facts([path_report(LearningPath(steps=[], recommendations=[]))])
+    path = LearningPath(steps=[], recommendations=[], order_factors=("name",))
+
+    facts = build_facts([path_report(path)])
 
     assert facts[-1] == "The learner already has every skill that [[R1]] requires."
 

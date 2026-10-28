@@ -4,7 +4,7 @@ from dataclasses import dataclass
 from typing import Literal
 
 from skillgraph.queries.reports import PathReport
-from skillgraph.questions.facts import ORDER_RULE, build_plan_caveats, build_step_reasons
+from skillgraph.questions.facts import build_order_rule, build_plan_caveats, build_step_reasons
 
 NodeGroup = Literal["role", "required_step", "prerequisite_step", "suggestion", "course"]
 EdgeGroup = Literal["requires", "hard", "soft", "teaches"]
@@ -132,7 +132,7 @@ def _build_plan_notes(report: PathReport) -> list[str]:
     if plan.skill_ids_without_course:
         notes.append("The hours leave out the skills that no course teaches.")
 
-    notes.append(ORDER_RULE)
+    notes.append(build_order_rule(report.path))
     return notes
 
 

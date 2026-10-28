@@ -2,7 +2,7 @@
 
 from collections.abc import Collection, Mapping, Sequence
 from graphlib import TopologicalSorter
-from typing import NamedTuple
+from typing import Literal, NamedTuple
 
 from skillgraph.domain import (
     CORE_SKILL_LEVEL_ORDER,
@@ -12,6 +12,8 @@ from skillgraph.domain import (
     RoleRequirement,
     Skill,
 )
+
+OrderFactor = Literal["difficulty", "level", "name"]
 
 
 class PathStep(NamedTuple):
@@ -29,6 +31,8 @@ class LearningPath(NamedTuple):
 
     steps: list[PathStep]
     recommendations: list[Prerequisite]
+    # The sort keys that the path's data has, in sort order (ADR-0005).
+    order_factors: tuple[OrderFactor, ...]
 
 
 def find_learning_path(
@@ -75,7 +79,7 @@ def find_learning_path(
     ]
 
     recommendations = _find_recommendations(path_ids, learner_skill_ids, prerequisites)
-    return LearningPath(steps, recommendations)
+    return LearningPath(steps, recommendations, _find_order_factors(steps, skills))
 
 
 def _find_path_skill_ids(
@@ -160,3 +164,19 @@ def _find_recommendations(
             recommendations.append(edge)
 
     return recommendations
+
+
+def _find_order_factors(
+    steps: Sequence[PathStep], skills: Sequence[Skill]
+) -> tuple[OrderFactor, ...]:
+    step_ids = {step.skill_id for step in steps}
+    factors: list[OrderFactor] = []
+
+    if any(skill.difficulty is not None for skill in skills if skill.id in step_ids):
+        factors.append("difficulty")
+
+    if any(step.proficiency_level is not None for step in steps):
+        factors.append("level")
+
+    factors.append("name")
+    return tuple(factors)

@@ -4,7 +4,7 @@ import pytest
 from builders import prerequisite, require
 
 from skillgraph.domain import Difficulty, ProficiencyLevel, RoleRequirement, Skill
-from skillgraph.queries.paths import PathStep, find_learning_path
+from skillgraph.queries.paths import OrderFactor, PathStep, find_learning_path
 
 SKILLS = [
     Skill(id="K1", name="Python", difficulty="Foundation"),
@@ -123,6 +123,36 @@ def test_lower_required_level_comes_first_without_difficulty(
     path = find_learning_path([], requirements, [], skills)
 
     assert [step.skill_id for step in path.steps] == ["K2", "K1"]
+
+
+@pytest.mark.parametrize(
+    ("difficulty", "level", "factors"),
+    [
+        ("Foundation", None, ("difficulty", "name")),
+        (None, 3, ("level", "name")),
+        ("Foundation", 3, ("difficulty", "level", "name")),
+        (None, None, ("name",)),
+    ],
+)
+def test_path_names_only_the_order_factors_that_its_data_has(
+    difficulty: Difficulty | None,
+    level: ProficiencyLevel | None,
+    factors: tuple[OrderFactor, ...],
+) -> None:
+    skills = [Skill(id="K1", name="Analytics", difficulty=difficulty)]
+    requirements = [RoleRequirement(role_id="R1", skill_id="K1", proficiency_level=level)]
+
+    path = find_learning_path([], requirements, [], skills)
+
+    assert path.order_factors == factors
+
+
+def test_difficulty_of_a_skill_off_the_path_is_no_order_factor() -> None:
+    skills = [Skill(id="K1", name="Python", difficulty="Foundation"), Skill(id="K2", name="SQL")]
+
+    path = find_learning_path(["K1"], require("K1", "K2"), [], skills)
+
+    assert path.order_factors == ("name",)
 
 
 def test_skills_with_the_same_name_follow_their_ids() -> None:

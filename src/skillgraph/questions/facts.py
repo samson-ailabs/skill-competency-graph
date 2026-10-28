@@ -8,7 +8,7 @@ from rich.markup import escape
 from skillgraph.domain import Course, ProficiencyLevel
 from skillgraph.queries.courses import CoursePlan
 from skillgraph.queries.gaps import Gap
-from skillgraph.queries.paths import PathStep
+from skillgraph.queries.paths import LearningPath, OrderFactor, PathStep
 from skillgraph.queries.reports import (
     CourseReport,
     GapReport,
@@ -26,6 +26,11 @@ _FACTOR_REASONS: dict[GapFactor, str] = {
     "skill_relatedness": "it belongs to the core of the role",
     "sdfe_priority": "it is an SDFE priority skill",
 }
+_ORDER_FACTOR_WORDS: dict[OrderFactor, str] = {
+    "difficulty": "difficulty",
+    "level": "the required level",
+    "name": "the skill name",
+}
 
 
 MARKER = re.compile(r"\[\[([^\[\]]+)\]\]")
@@ -35,13 +40,6 @@ _EMPHASIS_MARKER = re.compile(rf"(\*\*|\*|__|_)({MARKER.pattern})\1")
 
 # A numbered step, a bullet, or an indented detail of the line above.
 _ITEM = re.compile(r"(\d+\. |- |   )")
-
-# How the steps of a path are ordered (ADR-0005).
-ORDER_RULE = (
-    "A hard prerequisite must come before its skill. "
-    "A soft prerequisite on the path comes before its skill too, but only as a suggestion. "
-    "Any other order follows difficulty and the required level, not a prerequisite."
-)
 
 
 def mark(entity_id: str) -> str:
@@ -149,13 +147,16 @@ def _build_path_facts(report: PathReport) -> list[str]:
         reasons = build_step_reasons(step, report.role_id, mark)
         facts.append(f"{number}. {mark(step.skill_id)}: {'; '.join(reasons)}")
 
-    facts.append(ORDER_RULE)
+    facts.append(build_order_rule(report.path))
+
     step_ids_outside_prerequisites = _find_step_ids_outside_prerequisites(report.path.steps)
     if step_ids_outside_prerequisites:
         facts.append(
-            "No prerequisite on the path places these steps, only difficulty and the required "
-            f"level: {_format_marks(step_ids_outside_prerequisites)}."
+            "No prerequisite on the path places these steps; their order follows "
+            f"{_join_order_factors(report.path)}: "
+            f"{_format_marks(step_ids_outside_prerequisites)}."
         )
+
     for edge in report.path.recommendations:
         facts.append(
             f"{mark(edge.prerequisite_id)} would help before {mark(edge.skill_id)}. "
@@ -163,6 +164,19 @@ def _build_path_facts(report: PathReport) -> list[str]:
         )
 
     return facts
+
+
+def build_order_rule(path: LearningPath) -> str:
+    """Returns how the steps of a path are ordered (ADR-0005)."""
+    return (
+        "A hard prerequisite must come before its skill. "
+        "A soft prerequisite on the path comes before its skill too, but only as a suggestion. "
+        f"Any other order follows {_join_order_factors(path)}, not a prerequisite."
+    )
+
+
+def _join_order_factors(path: LearningPath) -> str:
+    return ", then ".join(_ORDER_FACTOR_WORDS[factor] for factor in path.order_factors)
 
 
 def build_step_reasons(step: PathStep, role_id: str, name: Callable[[str], str]) -> list[str]:

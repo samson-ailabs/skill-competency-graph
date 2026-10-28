@@ -76,8 +76,8 @@ Learning path to Data Scientist, in order:
 2. SQL & Database Management: Data Scientist requires it
 3. Statistical Analysis: Data Scientist requires it; it is a hard prerequisite of Machine Learning
 4. Machine Learning: Data Scientist requires it
-A hard prerequisite must come before its skill. A soft prerequisite on the path comes before its skill too, but only as a suggestion. Any other order follows difficulty and the required level, not a prerequisite.
-No prerequisite on the path places these steps, only difficulty and the required level: SQL & Database Management.
+A hard prerequisite must come before its skill. A soft prerequisite on the path comes before its skill too, but only as a suggestion. Any other order follows difficulty, then the skill name, not a prerequisite.
+No prerequisite on the path places these steps; their order follows difficulty, then the skill name: SQL & Database Management.
 
 Course plan with the fewest total hours (108 hours):
 - Data Visualisation with Python & Tableau (NUS-ISS, 24 hours, SFC-funded) covers Python Programming

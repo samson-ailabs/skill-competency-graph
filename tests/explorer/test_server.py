@@ -27,7 +27,7 @@ PAGE = "<!doctype html><title>Explorer</title>"
 PATH_REPORT = PathReport(
     role_id="R1",
     learner_skill_ids=(),
-    path=LearningPath(steps=[], recommendations=[]),
+    path=LearningPath(steps=[], recommendations=[], order_factors=("name",)),
     course_plan=CoursePlan([], 0, [], [], is_optimal=True),
     names={"R1": "Data Scientist"},
 )

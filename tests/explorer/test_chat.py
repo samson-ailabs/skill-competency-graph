@@ -24,6 +24,7 @@ PATH_REPORT = PathReport(
     path=LearningPath(
         steps=[PathStep("K1", is_gap=True, proficiency_level=None, needed_for=(), helps_before=())],
         recommendations=[],
+        order_factors=("name",),
     ),
     course_plan=CoursePlan([], 0, ["K1"], [], is_optimal=True),
     names={"R3": "Data Scientist", "K1": "Python Programming"},

@@ -3,7 +3,6 @@ from skillgraph.explorer.path import ViewEdge, ViewNode, ViewStep, build_path_vi
 from skillgraph.queries.courses import CoursePlan, PlanCourse
 from skillgraph.queries.paths import LearningPath, PathStep
 from skillgraph.queries.reports import PathReport
-from skillgraph.questions.facts import ORDER_RULE
 
 NAMES = {
     "R1": "Data Scientist",
@@ -24,6 +23,7 @@ PATH = LearningPath(
         Prerequisite(prerequisite_id="K4", skill_id="K1", strength="soft"),
         Prerequisite(prerequisite_id="K4", skill_id="K3", strength="soft"),
     ],
+    order_factors=("name",),
 )
 COURSE = Course(id="C1", name="ML Basics", provider="NUS", duration_hours=40)
 PLAN = CoursePlan(
@@ -97,6 +97,7 @@ def test_step_that_helps_a_later_step_says_so_and_links_to_it() -> None:
             PathStep("K3", is_gap=True, proficiency_level=None, needed_for=(), helps_before=()),
         ],
         recommendations=[],
+        order_factors=("name",),
     )
 
     plan = CoursePlan([], 0, ["K2", "K3"], [], is_optimal=True)
@@ -134,8 +135,22 @@ def test_plan_note_says_that_the_hours_leave_out_skills_without_a_course() -> No
     assert "The hours leave out the skills that no course teaches." in VIEW.plan_notes
 
 
-def test_plan_notes_end_with_the_order_rule() -> None:
-    assert VIEW.plan_notes[-1] == ORDER_RULE
+def test_plan_notes_end_with_the_order_rule_of_the_path() -> None:
+    step = PathStep("K2", is_gap=True, proficiency_level=3, needed_for=(), helps_before=())
+    path = LearningPath(steps=[step], recommendations=[], order_factors=("level", "name"))
+    plan = CoursePlan(
+        courses=[],
+        total_hours=0,
+        skill_ids_without_course=["K2"],
+        skill_ids_with_easier_course=[],
+        is_optimal=True,
+    )
+
+    view = build_path_view(PathReport("R1", ("K0",), path, plan, NAMES))
+
+    assert view.plan_notes[-1].endswith(
+        "Any other order follows the required level, then the skill name, not a prerequisite."
+    )
 
 
 def test_plan_note_names_the_skills_with_only_an_easier_course() -> None:
@@ -147,7 +162,7 @@ def test_plan_note_names_the_skills_with_only_an_easier_course() -> None:
 
 
 def test_empty_path_has_no_plan_notes() -> None:
-    path = LearningPath(steps=[], recommendations=[])
+    path = LearningPath(steps=[], recommendations=[], order_factors=("name",))
     plan = CoursePlan([], 0, [], [], is_optimal=True)
 
     assert build_path_view(PathReport("R1", ("K0",), path, plan, NAMES)).plan_notes == []
